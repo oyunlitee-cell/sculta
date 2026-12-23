@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sahilkent: yaşayan izometrik şehir</title>
+<meta name="description" content="Trafiği, treni, limanı, maçları ve 120 sakiniyle kendi kendine yaşayan 2D izometrik şehir.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 29 10 16 17 3 10z' fill='%23f7ead0' stroke='%23161a28' stroke-width='2'/><path d='M3 10v12l13 7V17z' fill='%23d9463c' stroke='%23161a28' stroke-width='2'/><path d='M29 10v12l-13 7V17z' fill='%23a83129' stroke='%23161a28' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="city" tabindex="0" aria-label="Sahilkent haritası. Ok tuşlarıyla gez, artı ve eksi ile yakınlaş."></canvas>
+<div id="load"><b>Sahilkent</b><span id="loadmsg">Şehir uyanıyor…</span></div>
+
+<header class="plate" id="clock">
+  <div><strong id="time">08:00</strong><span id="day">1. gün</span></div>
+  <p id="stats"></p>
+</header>
+
+<div class="plate" id="speed" role="group" aria-label="Zaman hızı">
+  <button data-speed="0" aria-label="Duraklat"><svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button>
+  <button data-speed="1" aria-pressed="true">1x</button><button data-speed="3">3x</button><button data-speed="8">8x</button>
+</div>
+
+<section class="plate" id="info" hidden aria-live="polite"></section>
+<ol id="feed" aria-label="Şehirde olanlar"></ol>
+
+<nav class="plate" id="tools" aria-label="Şehre müdahale et">
+  <button id="menubtn" aria-expanded="false" aria-controls="menu">Olay başlat</button>
+  <button id="skybtn">Geceye geç</button>
+  <button id="zoomout" aria-label="Uzaklaş">−</button><button id="zoomin" aria-label="Yakınlaş">+</button>
+  <div class="plate" id="menu" hidden>
+    <button data-do="match">Futbol maçı</button><button data-do="race">At yarışı</button><button data-do="train">Tren geçir</button><button data-do="ship">Yük gemisi çağır</button><button data-do="heli">Helikopter</button><button data-do="ambulance">Ambulans</button><button data-do="fire">Yangın çıkar</button><button data-do="works">Havai fişek</button>
+    <i></i><button data-do="acik">Açık hava</button><button data-do="yagmur">Yağmur</button><button data-do="kar">Kar</button>
+  </div>
+</nav>
+<script src="js/data.js"></script><script src="js/windows.js"></script><script src="js/world.js"></script><script src="js/sim.js"></script><script src="js/draw.js"></script><script src="js/main.js"></script>
+</body>
+</html>
