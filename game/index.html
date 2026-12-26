@@ -459,6 +459,7 @@ const PROD_NAMES = { bread:'Ekmek', egg:'Yumurta', milk:'Süt', wool:'Yün', cor
 const PROD_ICONS = { bread:'🍞', egg:'🥚', milk:'🥛', wool:'🧶', corn:'🌽', carrot:'🥕', pumpkin:'🎃', strawberry:'🍓', bacon:'🥓' };
 const inv = { bread:0, egg:0, milk:0, wool:0, corn:0, carrot:0, pumpkin:0, strawberry:0, bacon:0, feed:0 };
 let farmTime = 0, farmLevel = 1, farmXP = 0, farmOrder = null;
+let farmBuilt = false;
 const xpNext = ()=> 30*farmLevel;
 
 function addXP(n){
@@ -575,9 +576,11 @@ function updateFarmHUD(force){
 function resetFarm(){
   farmTime=0; farmLevel=1; farmXP=0;
   for(const k in inv) inv[k]=0;
-  if(typeof beds!=='undefined') for(const b of beds){ b.stage=-1; b.t0=0; setBedStage(b); }
-  const resetList = (l)=>{ if(typeof l!=='undefined') for(const a of l){ a.mode='idle'; if(a.prodMesh) a.prodMesh.visible=false; } };
-  resetList(chickens); resetList(cows); resetList(sheeps); resetList(pigs);
+  if(farmBuilt){
+    for(const b of beds){ b.stage=-1; b.t0=0; setBedStage(b); }
+    const resetList = (l)=>{ for(const a of l){ a.mode='idle'; if(a.prodMesh) a.prodMesh.visible=false; } };
+    resetList(chickens); resetList(cows); resetList(sheeps); resetList(pigs);
+  }
   newOrder(true); updateFarmHUD(true);
 }
 document.getElementById('breadBtn').onclick = ()=>makeBread();
@@ -1868,7 +1871,7 @@ function buildFarm(){
     const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.13,0.4,5), FM(i%2?0x5da047:0x6fbf4a));
     tuft.position.set(gx,0.2,gz); tuft.rotation.y = frnd()*3; scene.add(tuft);
   }
-  buildHayDayDecor(); buildFarmLabels();
+  buildHayDayDecor(); buildFarmLabels(); farmBuilt = true;
   newOrder(true);
   const h = document.getElementById('controlsHelp');
   if(h) h.innerHTML += '<br>🏡 <b>[E]</b> bina / yatak / hayvan etkileşimi · 🍞 fırın · 🧺 yem değirmeni · 🐔🥛🧶 ürünler · 📋 siparişler soldaki kartta';
