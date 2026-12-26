@@ -454,10 +454,10 @@ const CROPS = {
   pumpkin:    { name:'Kabak',    icon:'🎃', grow:70, yield:2 },
   strawberry: { name:'Çilek',    icon:'🍓', grow:55, yield:3 },
 };
-const PRICES = { bread:120, egg:45, milk:90, wool:160, corn:35, carrot:30, pumpkin:120, strawberry:80 };
-const PROD_NAMES = { bread:'Ekmek', egg:'Yumurta', milk:'Süt', wool:'Yün', corn:'Mısır', carrot:'Havuç', pumpkin:'Kabak', strawberry:'Çilek' };
-const PROD_ICONS = { bread:'🍞', egg:'🥚', milk:'🥛', wool:'🧶', corn:'🌽', carrot:'🥕', pumpkin:'🎃', strawberry:'🍓' };
-const inv = { bread:0, egg:0, milk:0, wool:0, corn:0, carrot:0, pumpkin:0, strawberry:0, feed:0 };
+const PRICES = { bread:120, egg:45, milk:90, wool:160, corn:35, carrot:30, pumpkin:120, strawberry:80, bacon:140 };
+const PROD_NAMES = { bread:'Ekmek', egg:'Yumurta', milk:'Süt', wool:'Yün', corn:'Mısır', carrot:'Havuç', pumpkin:'Kabak', strawberry:'Çilek', bacon:'Bacon' };
+const PROD_ICONS = { bread:'🍞', egg:'🥚', milk:'🥛', wool:'🧶', corn:'🌽', carrot:'🥕', pumpkin:'🎃', strawberry:'🍓', bacon:'🥓' };
+const inv = { bread:0, egg:0, milk:0, wool:0, corn:0, carrot:0, pumpkin:0, strawberry:0, bacon:0, feed:0 };
 let farmTime = 0, farmLevel = 1, farmXP = 0, farmOrder = null;
 const xpNext = ()=> 30*farmLevel;
 
@@ -482,7 +482,7 @@ function collectAnimal(list, product, icon, seconds){
   for(const a of list){
     if(a.mode==='ready'){ a.mode='idle'; inv[product]++; got++; if(a.prodMesh) a.prodMesh.visible=false; }
   }
-  if(got>0){ addXP(2*got); toast(`${icon} ${got} adet ${PROD_NAMES[product]} toplandı!`); }
+  if(got>0){ addXP(2*got); try{ beep(540,.1); }catch(e){} toast(`${icon} ${got} adet ${PROD_NAMES[product]} toplandı!`); }
   return got;
 }
 function feedAnimal(list, icon, label){
@@ -508,9 +508,14 @@ function interactSheep(){
   if(feedAnimal(sheeps,'🐑','koyun')>0){ updateFarmHUD(true); return; }
   toast('🐑 Koyunlar aç! Yem yapıp ağıl yakınında [E] bas.');
 }
+function interactPigs(){
+  if(collectAnimal(pigs,'bacon','🥓',50)>0){ updateFarmHUD(true); return; }
+  if(feedAnimal(pigs,'🐖','domuz')>0){ updateFarmHUD(true); return; }
+  toast('🐖 Domuzlar aç! Yem yapıp ağıl yakınında [E] bas.');
+}
 function collectAll(){
-  const e=collectAnimal(chickens,'egg','🥚',20), m=collectAnimal(cows,'milk','🥛',40), w=collectAnimal(sheeps,'wool','🧶',60);
-  if(e+m+w===0) toast('🧺 Henüz hazır ürün yok. Hayvanları besleyip bekle: yumurta 20 sn, süt 40 sn, yün 60 sn.');
+  const e=collectAnimal(chickens,'egg','🥚',20), m=collectAnimal(cows,'milk','🥛',40), w=collectAnimal(sheeps,'wool','🧶',60), pg=collectAnimal(pigs,'bacon','🥓',50);
+  if(e+m+w+pg===0) toast('🧺 Henüz hazır ürün yok. Hayvanları besleyip bekle: yumurta 20 sn, süt 40 sn, yün 60 sn.');
   updateFarmHUD(true);
 }
 function interactBed(bed){
@@ -557,7 +562,7 @@ function deliverOrder(){
 }
 let lastFarmHud = '';
 function updateFarmHUD(force){
-  const invTxt = `${PROD_ICONS.bread} ${inv.bread} · ${PROD_ICONS.egg} ${inv.egg} · ${PROD_ICONS.milk} ${inv.milk} · ${PROD_ICONS.wool} ${inv.wool}\n${PROD_ICONS.corn} ${inv.corn} · ${PROD_ICONS.carrot} ${inv.carrot} · ${PROD_ICONS.pumpkin} ${inv.pumpkin} · ${PROD_ICONS.strawberry} ${inv.strawberry} · 🧺 Yem ${inv.feed}`;
+  const invTxt = `${PROD_ICONS.bread} ${inv.bread} · ${PROD_ICONS.egg} ${inv.egg} · ${PROD_ICONS.milk} ${inv.milk} · ${PROD_ICONS.wool} ${inv.wool} · ${PROD_ICONS.bacon} ${inv.bacon}\n${PROD_ICONS.corn} ${inv.corn} · ${PROD_ICONS.carrot} ${inv.carrot} · ${PROD_ICONS.pumpkin} ${inv.pumpkin} · ${PROD_ICONS.strawberry} ${inv.strawberry} · 🧺 Yem ${inv.feed}`;
   let ordTxt = '📋 Sipariş yok';
   if(farmOrder){ ordTxt = '📋 ' + Object.entries(farmOrder.items).map(([k,v])=>`${PROD_ICONS[k]} ${inv[k]}/${v}`).join(' · ') + ` → ₺${farmOrder.reward.toLocaleString('tr-TR')}`; }
   const key = [farmLevel, farmXP, invTxt, ordTxt].join('|');
@@ -572,7 +577,7 @@ function resetFarm(){
   for(const k in inv) inv[k]=0;
   if(typeof beds!=='undefined') for(const b of beds){ b.stage=-1; b.t0=0; setBedStage(b); }
   const resetList = (l)=>{ if(typeof l!=='undefined') for(const a of l){ a.mode='idle'; if(a.prodMesh) a.prodMesh.visible=false; } };
-  resetList(chickens); resetList(cows); resetList(sheeps);
+  resetList(chickens); resetList(cows); resetList(sheeps); resetList(pigs);
   newOrder(true); updateFarmHUD(true);
 }
 document.getElementById('breadBtn').onclick = ()=>makeBread();
@@ -1182,7 +1187,7 @@ function drawMinimap(){
   mm.strokeRect((DEPOT.x0+60)*sx,(DEPOT.z0+42)*sz,(DEPOT.x1-DEPOT.x0)*sx,(DEPOT.z1-DEPOT.z0)*sz);
   mm.fillStyle='#e8b93b';
   for(const b of state.bales) mm.fillRect((b.x+60)*sx-2.5,(b.z+42)*sz-2.5,5,5);
-  const farmDots = [['#ffb43a',-53,-33],['#ff7a3c',-53,-20],['#ffffff',-52,-3],['#caa472',-53,7],['#f5eedd',52,-16],['#5db4e8',54,30],['#8fce5e',0,-39]];
+  const farmDots = [['#ffb43a',-53,-33],['#ff7a3c',-53,-20],['#ffffff',-52,-3],['#caa472',-53,7],['#f5eedd',52,-16],['#f2a0b5',52,8],['#5db4e8',54,30],['#8fce5e',-40,-39],['#a8d84e',-20,-39],['#8fce5e',0,-39],['#f2a33c',20,-39],['#e23b4e',40,-39]];
   for(const [col,fx,fz] of farmDots){ mm.fillStyle=col; mm.fillRect((fx+60)*sx-2.5,(fz+42)*sz-2.5,5,5); }
   for(const k of ['combine','collector','jd']){
     const v=vehicles[k];
@@ -1279,23 +1284,25 @@ const MATS = {};
 function FM(c){ return MATS[c] || (MATS[c] = new THREE.MeshLambertMaterial({ color:c })); }
 function fbox(w,h,d,c,x,y,z,parent){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), FM(c));
-  m.position.set(x,y,z); (parent||scene).add(m); return m;
+  m.position.set(x,y,z); m.castShadow = true; (parent||scene).add(m); return m;
 }
 function fcyl(rt,rb,h,c,x,y,z,parent,seg){
   const m = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||10), FM(c));
-  m.position.set(x,y,z); (parent||scene).add(m); return m;
+  m.position.set(x,y,z); m.castShadow = true; (parent||scene).add(m); return m;
 }
 function fsph(r,c,x,y,z,parent,sx,sy,sz){
   const m = new THREE.Mesh(new THREE.SphereGeometry(r,10,8), FM(c));
-  m.position.set(x,y,z); m.scale.set(sx||1, sy||1, sz||1); (parent||scene).add(m); return m;
+  m.position.set(x,y,z); m.scale.set(sx||1, sy||1, sz||1); m.castShadow = true; (parent||scene).add(m); return m;
 }
 function froof(w,d,h,c,x,y,z,parent){
   const s = new THREE.Shape(); s.moveTo(-w/2,0); s.lineTo(w/2,0); s.lineTo(0,h); s.closePath();
   const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:false}), FM(c));
-  m.position.set(x,y,z-d/2); (parent||scene).add(m); return m;
+  m.position.set(x,y,z-d/2); m.castShadow = true; (parent||scene).add(m); return m;
 }
 const BLOCKERS = [], INTERACT = [];
 const beds = [], chickens = [], cows = [], sheeps = [], ducks = [], smokes = [];
+const pigs = [];
+let farmDog = null;
 
 function fenceRun(x1,z1,x2,z2,parent){
   const dx=x2-x1, dz=z2-z1, len=Math.hypot(dx,dz), n=Math.max(1,Math.round(len/1.8));
@@ -1649,6 +1656,147 @@ function buildHayDayDecor(){
   }
 }
 
+
+function textSprite(text, scale){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(74,52,26,0.82)';
+  x.beginPath();
+  if(x.roundRect) x.roundRect(10,22,492,84,42); else x.rect(10,22,492,84);
+  x.fill(); x.strokeStyle = '#ffd76a'; x.lineWidth = 5; x.stroke();
+  x.font = 'bold 46px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#fff3d6'; x.fillText(text, 256, 66);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false }));
+  sp.scale.set(6.4*(scale||1), 1.6*(scale||1), 1);
+  return sp;
+}
+function badgeSprite(){
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const x = c.getContext('2d');
+  x.beginPath(); x.arc(80,80,62,0,7); x.fillStyle = '#ff9f1a'; x.fill();
+  x.lineWidth = 10; x.strokeStyle = '#ffffff'; x.stroke();
+  x.font = 'bold 92px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#7a3c00'; x.fillText('!', 80, 88);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false }));
+  sp.scale.set(1.15,1.15,1); sp.visible = false;
+  return sp;
+}
+function buildBarn(x,z){
+  const g = new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+  fbox(8,3.6,6,0xa83226,0,1.8,0,g);
+  froof(9,7,2.6,0x6e4a26,0,3.6,0,g);
+  fbox(0.14,3.0,3.6,0x8f2a1e,4.02,1.5,0,g);
+  fbox(0.16,3.0,0.35,0xf5f2ea,4.04,1.5,1.62,g); fbox(0.16,3.0,0.35,0xf5f2ea,4.04,1.5,-1.62,g);
+  const d1 = fbox(0.16,4.1,0.32,0xf5f2ea,4.05,1.5,0,g); d1.rotation.x = 0.72;
+  const d2 = fbox(0.16,4.1,0.32,0xf5f2ea,4.05,1.5,0,g); d2.rotation.x = -0.72;
+  fbox(0.16,0.8,1.2,0xffe9a8,4.02,2.6,2.45,g);
+  fbox(0.16,0.8,1.2,0xffe9a8,4.02,2.6,-2.45,g);
+  fbox(1.2,0.9,1.2,0xe8e2d0,-1,4.35,0,g);
+  hayBale(x+5.4,z+2.4); hayBale(x+5.6,z-1.6);
+  BLOCKERS.push({x0:x-4.5,z0:z-3.4,x1:x+4.5,z1:z+3.4});
+}
+function buildWell(x,z){
+  const g = new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+  fcyl(0.85,0.95,0.95,0x9a958c,0,0.47,0,g,12);
+  fcyl(0.62,0.62,0.1,0x2c3e50,0,0.92,0,g,12);
+  fbox(0.14,1.9,0.14,0x6e4526,-0.85,0.95,0,g); fbox(0.14,1.9,0.14,0x6e4526,0.85,0.95,0,g);
+  froof(2.3,1.7,0.7,0xb0533a,0,1.9,0,g);
+  const crank = fcyl(0.09,0.09,1.7,0x8a5c30,0,1.55,0,g,8); crank.rotation.z = Math.PI/2;
+  fcyl(0.03,0.03,0.7,0xd8cfc0,0,1.2,0,g,5);
+  fbox(0.34,0.36,0.34,0x8a5c30,0,0.72,0,g);
+  BLOCKERS.push({x,z,r:1.3});
+}
+function buildFarmLabels(){
+  const label = (txt,x,y,z,s)=>{ const sp = textSprite(txt,s); sp.position.set(x,y,z); scene.add(sp); };
+  label('🧺 Yem Değirmeni', -53, 9.4, -33, 1.15);
+  label('🍞 Fırın', -53, 8.8, -20, 1.05);
+  label('🐔 Tavuk Kümesi', -52, 5.2, -3, 1.05);
+  label('🐄 İnek Ahırı', -53, 5.2, 7, 1.05);
+  label('🐑 Koyun Ağılı', 52, 5.2, -16, 1.05);
+  buildBarn(-53,-39.5);
+  label('🏚 Büyük Ahır', -53, 10.2, -39.5, 1.2);
+  buildWell(-48.8,-24.5); buildPigPen(52,8); buildDog(-47,-33.5); buildSunflowers();
+  label('🐖 Domuz Ağılı', 52, 5.2, 8, 1.05);
+  for(const b of beds){
+    label(`${CROPS[b.cropKey].icon} ${CROPS[b.cropKey].name}`, b.x, 4.3, b.z, 0.6);
+    b.ind = badgeSprite(); b.ind.scale.set(1.35,1.35,1); scene.add(b.ind);
+  }
+  for(const c of chickens){ if(!c.ind){ c.ind = badgeSprite(); c.ind.scale.set(0.85,0.85,1); scene.add(c.ind); } }
+  for(const c of cows){ if(!c.ind){ c.ind = badgeSprite(); scene.add(c.ind); } }
+  for(const s of sheeps){ if(!s.ind){ s.ind = badgeSprite(); s.ind.scale.set(0.95,0.95,1); scene.add(s.ind); } }
+  for(const p of pigs){ if(!p.ind){ p.ind = badgeSprite(); p.ind.scale.set(0.95,0.95,1); scene.add(p.ind); } }
+}
+
+
+function makePig(x,z,rot){
+  const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = rot; scene.add(g);
+  const pink = 0xf2a0b5, dark = 0xd97f9c;
+  fsph(0.48,pink,0,0.62,0,g,1.3,0.9,1);
+  const headG = new THREE.Group(); headG.position.set(0.6,0.72,0); g.add(headG);
+  fsph(0.3,pink,0.15,0,0,headG,1,0.95,1);
+  const snout = fcyl(0.14,0.15,0.14,dark,0.45,-0.03,0,headG,10); snout.rotation.z = Math.PI/2;
+  for(const s of [-1,1]){
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13,0.22,4), FM(dark));
+    ear.position.set(0.05,0.3,s*0.18); ear.rotation.x = s*0.5; headG.add(ear);
+    fbox(0.06,0.08,0.1,0x20181a,0.3,0.08,s*0.24,headG);
+  }
+  for(const [lx,lz] of [[0.4,0.22],[0.4,-0.22],[-0.4,0.22],[-0.4,-0.22]]) fcyl(0.07,0.08,0.42,pink,lx,0.21,lz,g,7);
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.11,0.035,6,10), FM(dark));
+  tail.position.set(-0.62,0.8,0); tail.rotation.y = Math.PI/2; g.add(tail);
+  const prodMesh = new THREE.Group(); prodMesh.position.set(0.85,0,0.72); g.add(prodMesh);
+  for(const [lx,lz] of [[-0.25,-0.15],[0.25,-0.15],[-0.25,0.15],[0.25,0.15]]) fbox(0.1,0.3,0.1,0x8a857c,lx,0.15,lz,prodMesh);
+  fbox(0.7,0.06,0.45,0xd8dde2,0,0.33,0,prodMesh);
+  for(let i=0;i<3;i++) fbox(0.6,0.05,0.1,0xc25a5a,-0.02,0.39,-0.13+i*0.13,prodMesh);
+  prodMesh.visible = false;
+  return { g, headG, prodMesh, mode:'idle', t0:0, ph:Math.random()*6.28 };
+}
+function buildPigPen(cx,cz){
+  pen(cx,cz,9,7);
+  fcyl(1.7,1.8,0.05,0x77603c,cx-1.5,0.03,cz+1,scene,12).scale.z = 0.75;
+  fcyl(1.1,1.2,0.05,0x6e5636,cx+2,0.03,cz-1.6,scene,12).scale.z = 0.75;
+  fbox(2.6,0.4,0.65,0x8a5c30,cx-1.8,0.2,cz-2.2,scene);
+  fbox(2.4,0.1,0.45,0xf2c94c,cx-1.8,0.44,cz-2.2,scene);
+  hayBale(cx+3.4,cz+2.2);
+  pigs.push(makePig(cx-0.8,cz-0.4,0.6));
+  pigs.push(makePig(cx+1.9,cz+1.3,-1.1));
+  BLOCKERS.push({x:cx-1.5,z:cz+1,r:1.8});
+  INTERACT.push({x:cx,z:cz,r:8,label:'Domuz Ağılı',act:interactPigs});
+}
+function buildDog(x,z){
+  const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = 0.8; scene.add(g);
+  const fur = 0xb08a5e, dark = 0x8a6a44;
+  fbox(0.85,0.45,0.42,fur,0,0.5,0,g);
+  fsph(0.24,fur,0.55,0.74,0,g);
+  fbox(0.26,0.18,0.2,dark,0.78,0.68,0,g);
+  fbox(0.1,0.1,0.12,0x20181a,0.92,0.72,0,g);
+  for(const s of [-1,1]){
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09,0.22,4), FM(dark));
+    ear.position.set(0.48,0.94,s*0.15); ear.rotation.x = s*0.4; g.add(ear);
+  }
+  for(const [lx,lz] of [[0.3,0.14],[0.3,-0.14],[-0.3,0.14],[-0.3,-0.14]]) fcyl(0.05,0.06,0.34,fur,lx,0.17,lz,g,6);
+  const tailG = new THREE.Group(); tailG.position.set(-0.44,0.62,0); g.add(tailG);
+  const tail = fcyl(0.035,0.05,0.42,fur,-0.15,0.12,0,tailG,6); tail.rotation.z = 0.9;
+  farmDog = { g, tailG };
+  BLOCKERS.push({x,z,r:0.8});
+}
+function buildSunflowers(){
+  const spots = [];
+  for(let x=-46;x<=46;x+=4.6){ if([-40,-20,0,20,40].some(bx=>Math.abs(x-bx)<5.4)) continue; spots.push(x); }
+  let i = 0;
+  for(const x of spots){
+    const g = new THREE.Group(); g.position.set(x,0,-41.4-(i%2)*0.5); g.rotation.y = i*1.3; scene.add(g);
+    const h = 1.7+(i%3)*0.25;
+    fcyl(0.035,0.05,h,0x4d8a3a,0,h/2,0,g,6);
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.16,0.5,5), FM(0x5da047));
+    leaf.position.set(0.22,h*0.55,0); leaf.rotation.z = -1.1; g.add(leaf);
+    const back = fcyl(0.3,0.3,0.1,0x6e4526,0,h+0.12,0.1,g,12); back.rotation.x = Math.PI/2-0.25;
+    const face = fcyl(0.24,0.24,0.05,0xf2c94c,0,h+0.16,0.18,g,12); face.rotation.x = Math.PI/2-0.25;
+    i++;
+  }
+}
+
 function buildFarm(){
   /* batı toprak yolu */
   fbox(3,0.06,54,0xcbb27f,-46.8,0.03,-12,scene);
@@ -1663,7 +1811,7 @@ function buildFarm(){
   buildPond(54,30);
   tree(-46,-26,1.15,true); tree(-56.5,-13.5,1.0,false); tree(-47,-38.5,1.2,false);
   tree(56,-2,1.1,true); tree(47,8,1.0,false); tree(-57,16,1.15,true);
-  pine(-50,-40,1.1); pine(-10,-40.6,1.3); pine(10,-40.6,1.0); pine(30,-40.6,1.2); pine(50,-40,1.1); pine(57,18,1.25); pine(48,-30,1.0);
+  pine(-10,-40.6,1.3); pine(10,-40.6,1.0); pine(30,-40.6,1.2); pine(50,-40,1.1); pine(57,18,1.25); pine(48,-30,1.0);
   /* çiçek bordürleri */
   const flowerCols = [0xff5b6a,0xffd23f,0xffffff,0x9b7bff,0xff8c42];
   let fseed = 777; const frnd = ()=>{ fseed=(fseed*16807)%2147483647; return fseed/2147483647; };
@@ -1685,9 +1833,7 @@ function buildFarm(){
     const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.13,0.4,5), FM(i%2?0x5da047:0x6fbf4a));
     tuft.position.set(gx,0.2,gz); tuft.rotation.y = frnd()*3; scene.add(tuft);
   }
-  INTERACT.push({x:-53,z:7,r:0,label:'',act:()=>{}});
-  INTERACT.pop();
-  buildHayDayDecor();
+  buildHayDayDecor(); buildFarmLabels();
   newOrder(true);
   const h = document.getElementById('controlsHelp');
   if(h) h.innerHTML += '<br>🏡 <b>[E]</b> bina / yatak / hayvan etkileşimi · 🍞 fırın · 🧺 yem değirmeni · 🐔🥛🧶 ürünler · 📋 siparişler soldaki kartta';
@@ -1706,7 +1852,11 @@ function farmTick(dt,t){
       }
     }
   }
+  for(const b of beds){
+    if(b.ind){ b.ind.visible = b.stage===3; if(b.ind.visible) b.ind.position.set(b.x, 2.7+Math.sin(t*4+b.x)*0.18, b.z); }
+  }
   for(const c of chickens){
+    if(c.ind){ c.ind.visible = c.mode==='ready'; if(c.ind.visible) c.ind.position.set(c.g.position.x, 1.55+Math.sin(t*5+c.ph)*0.15, c.g.position.z); }
     if(c.mode==='fed' && farmTime-c.t0>=20){ c.mode='ready'; c.prodMesh.visible=true; toast('🥚 Tavuk yumurtladı! Kümes yakınında [E] ile topla.'); }
     const dx=c.tx-c.g.position.x, dz=c.tz-c.g.position.z, d=Math.hypot(dx,dz);
     if(d<0.35){ c.tx=-55.6+Math.random()*6.9; c.tz=-6.2+Math.random()*6.6; }
@@ -1722,6 +1872,14 @@ function farmTick(dt,t){
     if(s.mode==='fed' && farmTime-s.t0>=60){ s.mode='ready'; s.prodMesh.visible=true; toast('🧶 Koyunun yünü hazır! Ağıl yakınında [E] ile topla.'); }
     s.headG.rotation.z = -0.5+Math.sin(t*0.45+s.ph)*0.38;
   }
+  for(const c of cows){ if(c.ind){ c.ind.visible = c.mode==='ready'; if(c.ind.visible) c.ind.position.set(c.g.position.x, 3.15+Math.sin(t*4+c.ph)*0.18, c.g.position.z); } }
+  for(const s of sheeps){ if(s.ind){ s.ind.visible = s.mode==='ready'; if(s.ind.visible) s.ind.position.set(s.g.position.x, 2.35+Math.sin(t*4+s.ph)*0.18, s.g.position.z); } }
+  for(const p of pigs){
+    if(p.mode==='fed' && farmTime-p.t0>=50){ p.mode='ready'; p.prodMesh.visible=true; toast('🥓 Domuz pastırması hazır! Ağıl yakınında [E] ile topla.'); }
+    p.headG.rotation.z = -0.12+Math.sin(t*1.4+p.ph)*0.14;
+    if(p.ind){ p.ind.visible = p.mode==='ready'; if(p.ind.visible) p.ind.position.set(p.g.position.x, 2.05+Math.sin(t*4+p.ph)*0.18, p.g.position.z); }
+  }
+  if(farmDog) farmDog.tailG.rotation.y = Math.sin(t*6)*0.55;
   for(const d of ducks){
     d.g.position.y = 0.12+Math.sin(t*1.8+d.ph)*0.045;
     d.g.rotation.z = Math.sin(t*1.3+d.ph)*0.09;

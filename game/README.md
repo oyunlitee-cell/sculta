@@ -82,3 +82,6 @@ Haritanın batısında binalar, kuzeyinde bahçe yatakları var:
 
 Kısayol: **[E]** yakınındaki bina/yatak/hayvanla etkileşim. Binalar ve yataklar
 araçlarla çarpışır (içinden geçilmez). Minimap'te çiftlik binaları renkli noktalarla işaretli.
+- 🐖 **Domuz ağılı** (doğu): yemle besle → 50 sn'de bacon 🥓. Ayrıca büyük ahır, su kuyusu,
+  köpek, ayçiçeği tarlası, bina etiketleri ve hazır ürün (!) indikatörleri eklendi.
+  Çiftlik mesh'leri artık gölge düşürüyor; kamera gerçek izometrik ortografik.
