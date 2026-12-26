@@ -2011,7 +2011,7 @@ function setupVehicleAnim(key, v, grp, model){
     const r = Math.max(0.12, S.size.y/2);
     let steerAmt = 0;
     if(key==='collector' && corner.startsWith('f')) steerAmt = 0.5;
-    if(key!=='collector' && corner.startsWith('r')) steerAmt = -0.4;
+    if(key!=='collector' && corner.startsWith('r')) steerAmt = -0.45;
     A.wheels.push({ S, steerAmt, r });
   }
   const reelParts = collectParts(grp, /^reel_(bat|spider|spoke|tine|shaft)/);
