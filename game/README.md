@@ -48,9 +48,9 @@ npx sculta-3d eval --strict --scene --out collector.glb --render preview-collect
   (`loft`), kemerli yapraklar (`sheet`), iki sıralı başakçıklar (`revolve` taneleri)
   ve uzun kılçıklar (`cone`). `models/wheat-clump.sculta` aynı sapın 5'li demeti. Demet, oyunda tarla kenarlarında (kuzey/güney/doğu şeritleri ve
 ahır arkası) materyale göre birleştirilip instanced 3D dekor olarak kullanılır;
-Ayrıca `models/wheat-field.sculta` (ultra-hafif tarla varyantı, sap başına ~3k üçgen)
+Ayrıca `models/wheat-field.sculta` (ultra-hafif tarla varyantı, sap başına ~1.3k üçgen)
 tarlanın kendisinde kullanılır: biçilebilir tarlanın zemini işlenmiş toprak
-dokusudur, üstüne karo başına 5 instanced 3D sap (mobilde 2) dizilir; karo
+dokusudur, üstüne karo başına 16 instanced 3D sap (mobilde 4) — toplam 12.288 sap dizilir; karo
 biçilince saplar gizlenir, anız dokusu kalır.
   İkisi de `models/wheat-gen.py` ile üretilir (`python3 wheat-gen.py`).
   Önizlemeler: `preview-wheat-front.png`, `preview-wheat-iso.png`,
