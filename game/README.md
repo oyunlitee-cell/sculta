@@ -46,7 +46,9 @@ npx sculta-3d eval --strict --scene --out collector.glb --render preview-collect
 - `models/collector.sculta` — traktör + balya römorku (toplama kolu ve makarasıyla).
 - `models/wheat.sculta` — yetişkin buğday sapı (tek örnek, ~1.07 m): boğumlu sap
   (`loft`), kemerli yapraklar (`sheet`), iki sıralı başakçıklar (`revolve` taneleri)
-  ve uzun kılçıklar (`cone`). `models/wheat-clump.sculta` aynı sapın 5'li demeti.
+  ve uzun kılçıklar (`cone`). `models/wheat-clump.sculta` aynı sapın 5'li demeti. Demet, oyunda tarla kenarlarında (kuzey/güney/doğu şeritleri ve
+ahır arkası) materyale göre birleştirilip instanced 3D dekor olarak kullanılır;
+biçilebilir tarla 2D doku olarak kalır, oyun mekaniği değişmez.
   İkisi de `models/wheat-gen.py` ile üretilir (`python3 wheat-gen.py`).
   Önizlemeler: `preview-wheat-front.png`, `preview-wheat-iso.png`,
   `preview-wheat-clump-iso.png`.

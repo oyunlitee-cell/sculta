@@ -41,7 +41,7 @@ STATIONS = [
     (1.050, 0.050, 0.0017),
     (1.070, 0.056, 0.0012),
 ]
-SEG = 12
+SEG = 16
 
 def x_at(z):
     if z <= STATIONS[0][0]:
@@ -108,19 +108,19 @@ def sheet_str(rows):
 
 # ------------------------------------------------------------------ malzemeler
 MAT = {
-    "stem":      'mat("wheat_stem", color=(0.82, 0.67, 0.33), metallic=0.0, roughness=0.85)',
-    "leaf":      'mat("wheat_leaf", color=(0.52, 0.62, 0.26), metallic=0.0, roughness=0.80)',
-    "leaf_flag": 'mat("wheat_leaf_flag", color=(0.47, 0.60, 0.24), metallic=0.0, roughness=0.78)',
-    "leaf_dry":  'mat("wheat_leaf_dry", color=(0.80, 0.65, 0.32), metallic=0.0, roughness=0.90)',
-    "grain":     'mat("wheat_grain", color=(0.93, 0.73, 0.34), metallic=0.05, roughness=0.68)',
-    "awn":       'mat("wheat_awn", color=(0.95, 0.86, 0.58), metallic=0.0, roughness=0.90)',
+    "stem":      'mat("wheat_stem", color=(0.84, 0.69, 0.35), metallic=0.0, roughness=0.85)',
+    "leaf":      'mat("wheat_leaf", color=(0.55, 0.65, 0.28), metallic=0.0, roughness=0.80)',
+    "leaf_flag": 'mat("wheat_leaf_flag", color=(0.50, 0.63, 0.26), metallic=0.0, roughness=0.78)',
+    "leaf_dry":  'mat("wheat_leaf_dry", color=(0.82, 0.67, 0.34), metallic=0.0, roughness=0.90)',
+    "grain":     'mat("wheat_grain", color=(0.94, 0.75, 0.36), metallic=0.05, roughness=0.68)',
+    "awn":       'mat("wheat_awn", color=(0.96, 0.88, 0.63), metallic=0.0, roughness=0.90)',
 }
-INTERMEDIATES = ["grain", "gr2", "gr3", "spike_g",
+INTERMEDIATES = ["grain", "gr2", "gr3", "gr4", "spike_g",
                  "awn_a", "awn_b", "awn_c", "awnLa", "awnLb", "awnLc"]
 
 def awn_def(name, length, tilt_y, tilt_x, base):
     """Yerel kılçık: koni, tabanı `base` noktasında, +Z'den tilt_y/tolt_x kadar yatık."""
-    s = (f"{name} = cone({f5(0.0013)}, {f5(0.00025)}, {f4(length)}, segs=6)"
+    s = (f"{name} = cone({f5(0.0016)}, {f5(0.0003)}, {f4(length)}, segs=6)"
          f" | move(0, 0, {f4(length/2)})")
     if tilt_x:
         s += f" | rot({f4(tilt_x)}, 0, 0)"
@@ -147,38 +147,39 @@ def emit_single(L):
     # ---- yapraklar (en alttaki kuruyup sarkmış; üsttekiler yeşil başak yaprağı)
     leaves = [
         # ad           z      az   genişlik  p1              p2              burgu malzeme
-        ("leaf_low",  0.210,  30, 0.021, (0.16, 0.10), (0.34, -0.06),  35, "leaf_dry"),
-        ("leaf_l2",   0.420, 140, 0.020, (0.15, 0.13), (0.31,  0.03), -30, "leaf"),
-        ("leaf_mid",  0.615, 250, 0.019, (0.14, 0.12), (0.28,  0.04),  25, "leaf"),
-        ("leaf_flag", 0.835, 178, 0.017, (0.10, 0.14), (0.23, 0.10),  18, "leaf_flag"),
+        ("leaf_low",  0.210,  30, 0.023, (0.16, 0.10), (0.34, -0.06),  35, "leaf_dry"),
+        ("leaf_l2",   0.420, 140, 0.022, (0.15, 0.13), (0.31,  0.03), -30, "leaf"),
+        ("leaf_mid",  0.615, 250, 0.021, (0.14, 0.12), (0.28,  0.04),  25, "leaf"),
+        ("leaf_flag", 0.835, 178, 0.019, (0.10, 0.14), (0.23, 0.10),  18, "leaf_flag"),
     ]
     for (nm, zn, az, w, p1, p2, tw, mk) in leaves:
         part(nm, sheet_str(leaf_grid(zn, az, w, p1, p2, tw)), mk)
 
     # ---- başakçık ara parçaları: tane (revolve) x3 birleşimi + kılçıklar (cone)
-    L.append("grain = revolve([(0, 0), (0.0030, 0.0014), (0.0046, 0.0060), (0.0052, 0.0110), "
-             "(0.0047, 0.0160), (0.0032, 0.0200), (0.0015, 0.0225), (0, 0.0240)], segs=10)")
-    L.append("gr2 = grain | rot(0, 26, 0) | move(0.0038, 0, 0.0100)")
-    L.append("gr3 = grain | rot(0, 40, 0) | move(0.0090, 0, 0.0190)")
-    L.append("spike_g = grain | add(gr2) | add(gr3)")
+    L.append("grain = revolve([(0, 0), (0.0034, 0.0016), (0.0052, 0.0070), (0.0058, 0.0125), "
+             "(0.0052, 0.0180), (0.0036, 0.0225), (0.0017, 0.0255), (0, 0.0270)], segs=10)")
+    L.append("gr2 = grain | rot(0, 24, 0) | move(0.0042, 0, 0.0110)")
+    L.append("gr3 = grain | rot(0, 38, 0) | move(0.0098, 0, 0.0210)")
+    L.append("gr4 = grain | rot(0, 48, 0) | move(0.0150, 0, 0.0290)")
+    L.append("spike_g = grain | add(gr2) | add(gr3) | add(gr4)")
     # kılçıklar: başakçık ekseninden küçük sapmalarla (asıl yönü zincirdeki rotY verir)
-    L.append(awn_def("awn_a", 0.080, 10, 0,   (0.0215, 0.0000, 0.0335)))
-    L.append(awn_def("awn_b", 0.072, -4, 10,  (0.0225, 0.0015, 0.0345)))
-    L.append(awn_def("awn_c", 0.066, -12, -8, (0.0200, -0.0015, 0.0315)))
-    L.append(awn_def("awnLa", 0.115, 10, 0,   (0.0215, 0.0000, 0.0335)))
-    L.append(awn_def("awnLb", 0.105, -4, 10,  (0.0225, 0.0015, 0.0345)))
-    L.append(awn_def("awnLc", 0.098, -12, -8, (0.0200, -0.0015, 0.0315)))
+    L.append(awn_def("awn_a", 0.068, 9, 0,    (0.0305, 0.0000, 0.0425)))
+    L.append(awn_def("awn_b", 0.060, -3, 9,   (0.0315, 0.0018, 0.0435)))
+    L.append(awn_def("awn_c", 0.054, -11, -7, (0.0290, -0.0018, 0.0405)))
+    L.append(awn_def("awnLa", 0.098, 9, 0,    (0.0305, 0.0000, 0.0425)))
+    L.append(awn_def("awnLb", 0.090, -3, 9,   (0.0315, 0.0018, 0.0435)))
+    L.append(awn_def("awnLc", 0.084, -11, -7, (0.0290, -0.0018, 0.0405)))
 
     # ---- başakçıkların rachis boyunca iki sıra dönüşümlü dizilimi
     # taneler rachis'e ~36-26° ile açılır; kılçıklar daha dik (~22-14°) yükselir
-    N = 17
+    N = 19
     for k in range(N):
-        z = 0.905 + k * 0.0085
+        z = 0.905 + k * 0.0080
         ax, tau = x_at(z), tau_at(z)
         frac = k / (N - 1)
-        s = 1.12 - 0.18 * frac                    # üstte küçülür
-        ag = 36 - 10 * frac                       # tane (başakçık) açısı
-        aa = 22 - 8 * frac                        # kılçık açısı (daha dik)
+        s = 1.05 - 0.15 * frac                    # üstte küçülür
+        ag = 38 - 10 * frac                       # tane (başakçık) açısı
+        aa = 18 - 7 * frac                        # kılçık açısı (daha dik)
         rx = ((k * 37) % 5 - 2) * 3.0             # hafif doğal düzensizlik
         idx = f"{k+1:02d}"
         mir = "mirror(x) | " if k % 2 else ""     # B sırası aynalı (-X)
@@ -194,10 +195,10 @@ def emit_single(L):
             parts.append((f"awn{idx}{suf}", "awn"))
 
     # ---- uç başakçığı + uzun sakal kılçıkları (rachis'e yakın, dik demet)
-    zt, axt, taut = 1.049, x_at(1.049), tau_at(1.049)
-    L.append(f"term_gA = spike_g | scale(0.98, 0.98, 0.98) | rot(0, {f4(taut+10)}, 0) "
+    zt, axt, taut = 1.056, x_at(1.056), tau_at(1.056)
+    L.append(f"term_gA = spike_g | scale(0.92, 0.92, 0.92) | rot(0, {f4(taut+10)}, 0) "
              f"| move({f4(axt)}, 0, {f4(zt)}) | smooth(35) | {MAT['grain']}")
-    L.append(f"term_gB = spike_g | mirror(x) | scale(0.98, 0.98, 0.98) | rot(0, {f4(taut-10)}, 0) "
+    L.append(f"term_gB = spike_g | mirror(x) | scale(0.92, 0.92, 0.92) | rot(0, {f4(taut-10)}, 0) "
              f"| move({f4(axt)}, 0, {f4(zt)}) | smooth(35) | {MAT['grain']}")
     parts += [("term_gA", "grain"), ("term_gB", "grain")]
     for nm, src2, mir2, drot in (("awnTa", "awnLa", False, 6), ("awnTb", "awnLa", True, -6),
