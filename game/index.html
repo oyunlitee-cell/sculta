@@ -429,9 +429,13 @@ function spawnPuff(x,y,z){
    ================================================================ */
 const vehicles = {
   combine:   { name:'🚜 Biçerdöver', file:'models/combine.glb',   x:-52, z:22, a:0,
-               speed:0, fuel:100, maxF:9,  maxR:-4,  accel:7,  turn:1.55, group:null },
+               speed:0, fuel:100, maxF:9,  maxR:-4,  accel:7,  turn:1.55, group:null,
+               harvester:true, u0:2.70, u1:3.95, hw:2.40 },
   collector: { name:'🚚 Balya Traktörü', file:'models/collector.glb', x:-52, z:33, a:0,
                speed:0, fuel:100, maxF:12, maxR:-5,  accel:9,  turn:1.9, group:null },
+  jd:        { name:'🐲 John Deere', file:'models/combine2.glb', x:-52, z:11, a:0,
+               speed:0, fuel:100, maxF:8,  maxR:-3.5, accel:5.5, turn:1.25, group:null,
+               harvester:true, scale:0.68, u0:2.95, u1:4.15, hw:2.58 },
 };
 const loader = new GLTFLoader();
 let loaded = 0;
@@ -442,6 +446,7 @@ function loadVehicle(key){
     const model = gltf.scene;
     model.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=false; } });
     grp.add(model); scene.add(grp);
+    if(v.scale) grp.scale.setScalar(v.scale);
     v.group = grp;
     /* yük balyaları (traktör römorku üstünde mini 2D balyalar) */
     if(key==='collector'){
@@ -455,10 +460,10 @@ function loadVehicle(key){
         grp.add(sp); v.loadSprites.push(sp);
       }
     }
-    if(++loaded===2) document.getElementById('loading').classList.add('hidden');
+    if(++loaded>=3) document.getElementById('loading').classList.add('hidden');
   }, undefined, (e)=>{ console.error(e); document.getElementById('loading').innerHTML='❌ Model yüklenemedi: '+vehicles[key].file; });
 }
-loadVehicle('combine'); loadVehicle('collector');
+loadVehicle('combine'); loadVehicle('collector'); loadVehicle('jd');
 
 /* GLB sahnesini node transformlarını koruyarak instancing'e çevirir
    (Sculta aynı geometriyi paylaşan node'lar ihraç eder; birleştirme yapılmaz) */
@@ -754,7 +759,7 @@ function ensureAudioGraph(){
     o1.start(); o2.start();
     return {o1,o2,gn,base};
   };
-  engNodes = { combine: mkEngine(52), collector: mkEngine(78) };
+  engNodes = { combine: mkEngine(52), collector: mkEngine(78), jd: mkEngine(46) };
   const src = audioCtx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
   const nf = audioCtx.createBiquadFilter(); nf.type='lowpass'; nf.frequency.value=520;
   threshGain = audioCtx.createGain(); threshGain.gain.value=0;
@@ -783,7 +788,7 @@ function updateAudio(dt){
   ensureAudioGraph();
   if(!engNodes) return;
   const tc = audioCtx.currentTime;
-  for(const k of ['combine','collector']){
+  for(const k of ['combine','collector','jd']){
     const e = engNodes[k], v = vehicles[k];
     const active = state.started && state.active===k;
     const sp = Math.abs(v.speed);
@@ -809,6 +814,7 @@ addEventListener('keydown', (e)=>{
   if(e.code==='Tab') switchVehicle();
   if(e.code==='Digit1') setActive('combine');
   if(e.code==='Digit2') setActive('collector');
+  if(e.code==='Digit3') setActive('jd');
   if(e.code==='Equal'||e.code==='NumpadAdd') zoomBy(0.85);
   if(e.code==='Minus'||e.code==='NumpadSubtract') zoomBy(1.18);
 });
@@ -850,9 +856,12 @@ function toast(msg, ms=2400){
 function setActive(k){
   if(state.active===k) return;
   state.active=k; sfxSwitch();
-  toast(k==='combine' ? '🚜 Biçerdöver kontrolde' : '🚚 Balya traktörü kontrolde', 1400);
+  toast(vehicles[k].name+' kontrolde', 1400);
 }
-function switchVehicle(){ setActive(state.active==='combine' ? 'collector' : 'combine'); }
+function switchVehicle(){
+  const order = ['combine','collector','jd'];
+  setActive(order[(order.indexOf(state.active)+1)%order.length]);
+}
 $('switchBtn').onclick = switchVehicle;
 
 function inDepot(x,z){ return x>=DEPOT.x0 && x<=DEPOT.x1 && z>=DEPOT.z0 && z<=DEPOT.z1; }
@@ -896,10 +905,10 @@ function updateVehicle(v, isActive, dt, inp, t){
 }
 
 function harvestLogic(v, f, dt){
-  if(state.active!=='combine' || Math.abs(v.speed)<0.3) return;
+  if(!v.harvester || Math.abs(v.speed)<0.3) return;
   const left = { x:f.z, z:-f.x };
   // Tabla alanı: ön 2.70-3.95 m, yan ±2.40 m. Her sap bu alanın altına girince tek başına biçilir.
-  const U0=2.70, U1=3.95, HW=2.40;
+  const U0=v.u0, U1=v.u1, HW=v.hw; // aracın tabla alanı (footprint)
   const inHeader = (x,z)=>{
     const dx=x-v.x, dz=z-v.z;
     const u=dx*f.x+dz*f.z, w=dx*left.x+dz*left.z;
@@ -1009,10 +1018,10 @@ function drawMinimap(){
   mm.strokeRect((DEPOT.x0+60)*sx,(DEPOT.z0+42)*sz,(DEPOT.x1-DEPOT.x0)*sx,(DEPOT.z1-DEPOT.z0)*sz);
   mm.fillStyle='#e8b93b';
   for(const b of state.bales) mm.fillRect((b.x+60)*sx-2.5,(b.z+42)*sz-2.5,5,5);
-  for(const k of ['combine','collector']){
+  for(const k of ['combine','collector','jd']){
     const v=vehicles[k];
     mm.beginPath(); mm.arc((v.x+60)*sx,(v.z+42)*sz, state.active===k?5:4, 0, 7);
-    mm.fillStyle = k==='combine' ? '#e0241c' : '#2456d8'; mm.fill();
+    mm.fillStyle = k==='combine' ? '#e0241c' : k==='jd' ? '#59b83a' : '#2456d8'; mm.fill();
     if(state.active===k){ mm.strokeStyle='#fff'; mm.lineWidth=2; mm.stroke(); }
   }
 }
@@ -1103,7 +1112,8 @@ function animate(){
 
   const fc = updateVehicle(vehicles.combine,   state.active==='combine',   dt, inp, t);
   const ft = updateVehicle(vehicles.collector, state.active==='collector', dt, inp, t);
-  harvestLogic(vehicles.combine, fc, dt);
+  const fj = updateVehicle(vehicles.jd, state.active==='jd', dt, inp, t);
+  if(state.active==='jd') harvestLogic(vehicles.jd, fj, dt); else harvestLogic(vehicles.combine, fc, dt);
   updateAudio(dt);
   collectorLogic(vehicles.collector, ft);
   depotLogic(vehicles[state.active], dt);
