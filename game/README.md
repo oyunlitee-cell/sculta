@@ -85,3 +85,9 @@ araçlarla çarpışır (içinden geçilmez). Minimap'te çiftlik binaları renk
 - 🐖 **Domuz ağılı** (doğu): yemle besle → 50 sn'de bacon 🥓. Ayrıca büyük ahır, su kuyusu,
   köpek, ayçiçeği tarlası, bina etiketleri ve hazır ürün (!) indikatörleri eklendi.
   Çiftlik mesh'leri artık gölge düşürüyor; kamera gerçek izometrik ortografik.
+
+## Araç modeli kuralı
+
+Modellerde SADECE gerçek araçta var olan parçalar/özellikler uygulanır.
+Bir parça o modelde yoksa (veya opsiyon değilse) madde tamamen ATLANIR,
+yerine uydurma parça konmaz. Her parça gerçek fotoğraf/spek ile doğrulanır.
