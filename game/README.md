@@ -43,7 +43,7 @@ npx sculta-3d eval --strict --scene --out collector.glb --render preview-collect
 
 - `models/combine-gen.py` → `models/combine.sculta` — biçerdöver (Case IH tarzı, 330+ parça): tabla, kafes makara, sivri dividerlar, besleme hunisi, loft gövde/tank, katlı boşaltma burgusu, merdivenli kabin, sırtlı lastikler: gövde, buğday tankı, kabin camı, tabla,
   makara, boşaltma burgusu, tekerlekler, farlar…
-- `models/collector.sculta` — traktör + balya römorku (toplama kolu ve makarasıyla).
+- `models/collector-gen.py` → `models/collector.sculta` (New Holland tarzı traktör: loft kaput, ızgara/ağırlık, camlı kabin, merdiven, ayna/tepe lambası, çamurluklar; Bailey tarzı iskelet balya römorku) — traktör + balya römorku (toplama kolu ve makarasıyla).
 - `models/wheat.sculta` — yetişkin buğday sapı (tek örnek, ~1.07 m): boğumlu sap
   (`loft`), kemerli yapraklar (`sheet`), iki sıralı başakçıklar (`revolve` taneleri)
   ve uzun kılçıklar (`cone`). `models/wheat-clump.sculta` aynı sapın 5'li demeti. Demet, oyunda tarla kenarlarında (kuzey/güney/doğu şeritleri ve
