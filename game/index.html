@@ -185,6 +185,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ================================================================
    SABİTLER — dünya: 120 x 84 birim, karo 3 birim (40x28 karo)
@@ -578,6 +579,119 @@ function restoreFieldWheat(){
   fieldWheat.recs.forEach((_,i)=>fieldWheat.applyRec(i, false));
 }
 loadFieldWheat();
+/* Sık kart buğdayı — çapraz alfa kartlar, saplar birbirine değecek kadar sık */
+let cardWheat = null;
+function makeCardTexture(){
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256;
+  const c = cv.getContext('2d');
+  const leaf = (x0,y0,len,wid,drop,col)=>{
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(x0,y0);
+    c.quadraticCurveTo(x0+len*0.5, y0-wid*0.9, x0+len, y0+drop);
+    c.quadraticCurveTo(x0+len*0.5, y0+wid*0.9, x0, y0+wid*1.4);
+    c.closePath(); c.fill();
+  };
+  leaf(62,206,-52,5,34,'#a68c40');
+  leaf(62,172, 56,5,26,'#b89a4a');
+  leaf(62,150,-44,4,20,'#c2a556');
+  const sg = c.createLinearGradient(58,0,68,0);
+  sg.addColorStop(0,'#a57f33'); sg.addColorStop(0.5,'#cfa855'); sg.addColorStop(1,'#9c7730');
+  c.fillStyle = sg;
+  c.beginPath();
+  c.moveTo(60,256); c.quadraticCurveTo(58,180,61,104);
+  c.lineTo(65,104); c.quadraticCurveTo(64,180,66,256);
+  c.closePath(); c.fill();
+  c.strokeStyle = '#bd9340'; c.lineWidth = 2.4;
+  c.beginPath(); c.moveTo(63,108); c.quadraticCurveTo(65,60,68,20); c.stroke();
+  const grain = (x,y,ang,len,wid,col)=>{
+    c.save(); c.translate(x,y); c.rotate(ang);
+    c.fillStyle = col;
+    c.beginPath(); c.ellipse(0,-len/2,wid,len/2,0,0,Math.PI*2); c.fill();
+    c.strokeStyle = 'rgba(122,86,28,.6)'; c.lineWidth = 1; c.stroke();
+    c.restore();
+    const tx = x + Math.sin(ang)*len, ty = y - Math.cos(ang)*len;
+    c.strokeStyle = 'rgba(240,218,155,.9)'; c.lineWidth = 1;
+    for(const da of [-0.16,0,0.16]){
+      const a2 = ang+da;
+      c.beginPath(); c.moveTo(tx,ty);
+      c.lineTo(tx + Math.sin(a2)*len*1.5, ty - Math.cos(a2)*len*1.5); c.stroke();
+    }
+  };
+  const cols = ['#e2b95f','#d9ad4e','#e8c36a','#d2a244'];
+  for(let k=0;k<9;k++){
+    const t = k/8, y = 100 - k*9.5, x = 63 + t*5;
+    const len = 20 - t*5, ang = 0.62 - t*0.22;
+    grain(x-2, y,  ang, len, 4.6, cols[k%4]);
+    grain(x+2, y-4, -ang, len, 4.6, cols[(k+2)%4]);
+  }
+  grain(68,24, 0.12, 16, 4.4, '#e6c06a');
+  grain(64,28,-0.18, 15, 4.2, '#dcb155');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
+}
+function loadCardWheat(){
+  try {
+    const coarse = innerWidth < 700 || /Mobi|Android/i.test(navigator.userAgent);
+    const step = coarse ? 0.45 : 0.3;
+    const recs = [], byTile = new Map();
+    for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++){
+      const cx = -WORLD_W/2 + (c+0.5)*TILE;
+      const cz = -WORLD_D/2 + (r+0.5)*TILE;
+      const idxs = [];
+      for(let gx=-1.35; gx<=1.36; gx+=step) for(let gz=-1.35; gz<=1.36; gz+=step){
+        idxs.push(recs.length);
+        recs.push({
+          x: cx+gx+(Math.random()-0.5)*0.16,
+          z: cz+gz+(Math.random()-0.5)*0.16,
+          rot: Math.random()*Math.PI*2,
+          tx: (Math.random()-0.5)*0.10,
+          tz: (Math.random()-0.5)*0.10,
+          s: 0.9 + Math.random()*0.22,
+        });
+      }
+      byTile.set(tileIdx(c,r), idxs);
+    }
+    const p1 = new THREE.PlaneGeometry(0.62, 1.66); p1.translate(0, 0.83, 0);
+    const p2 = p1.clone(); p2.rotateY(Math.PI/2);
+    const geo = mergeGeometries([p1, p2]);
+    const mat = new THREE.MeshLambertMaterial({ map: makeCardTexture(), alphaTest: 0.42, side: THREE.DoubleSide, emissive: 0x4a370e, emissiveIntensity: 0.55 });
+    const mesh = new THREE.InstancedMesh(geo, mat, recs.length);
+    mesh.frustumCulled = false;
+    const dummy = new THREE.Object3D();
+    const applyRec = (i, hide)=>{
+      if(hide){ dummy.position.set(0,-100,0); dummy.scale.set(0.001,0.001,0.001); }
+      else {
+        const rec = recs[i];
+        dummy.position.set(rec.x, 0, rec.z);
+        dummy.rotation.set(rec.tx, rec.rot, rec.tz);
+        dummy.scale.set(rec.s, rec.s, rec.s);
+      }
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    };
+    recs.forEach((_,i)=>applyRec(i,false));
+    mesh.instanceMatrix.needsUpdate = true;
+    scene.add(mesh);
+    cardWheat = { mesh, byTile, recs, applyRec };
+    for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++)
+      if(tiles[tileIdx(c,r)]!==1) hideCardWheatAt(c, r);
+  } catch(e){ console.warn('Kart bugday eklenemedi:', e); }
+}
+function hideCardWheatAt(c, r){
+  if(!cardWheat) return;
+  const idxs = cardWheat.byTile.get(tileIdx(c,r));
+  if(!idxs) return;
+  for(const i of idxs) cardWheat.applyRec(i, true);
+  cardWheat.mesh.instanceMatrix.needsUpdate = true;
+}
+function restoreCardWheat(){
+  if(!cardWheat) return;
+  cardWheat.recs.forEach((_,i)=>cardWheat.applyRec(i, false));
+  cardWheat.mesh.instanceMatrix.needsUpdate = true;
+}
+loadCardWheat();
 
 /* ================================================================
    SES (WebAudio — başlat butonuyla açılır)
@@ -673,6 +787,7 @@ function cutAt(x,z){
   if(tiles[tileIdx(c,r)]!==1) return false;
   tiles[tileIdx(c,r)] = 2;
   hideFieldWheatAt(c, r);
+  hideCardWheatAt(c, r);
   drawTile(c,r); groundTex.needsUpdate = true;
   state.wheatLeft--; state.tank = Math.min(TANK_CAP, state.tank+YIELD);
   state.sinceBale++;
@@ -828,6 +943,7 @@ function resetGame(){
     tiles[tileIdx(c,r)] = 1;
   drawGroundAll(); groundTex.needsUpdate = true;
   restoreFieldWheat();
+  restoreCardWheat();
   state.tank=0; state.grainSold=0; state.money=0;
   state.baleLoad=0; state.balesSold=0; state.sinceBale=0; state.won=false;
   state.wheatLeft = (FIELD.c1-FIELD.c0+1)*(FIELD.r1-FIELD.r0+1);

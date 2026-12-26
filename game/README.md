@@ -50,7 +50,8 @@ npx sculta-3d eval --strict --scene --out collector.glb --render preview-collect
 ahır arkası) materyale göre birleştirilip instanced 3D dekor olarak kullanılır;
 Ayrıca `models/wheat-field.sculta` (ultra-hafif tarla varyantı, sap başına ~1.3k üçgen)
 tarlanın kendisinde kullanılır: biçilebilir tarlanın zemini altın buğday kanopisi dokusu (yukarıdan toprak görünmez; sıra şeritleri + başak benekleri)
-dokusudur, üstüne karo başına 16 instanced 3D sap (mobilde 4) — toplam 12.288 sap dizilir; karo
+dokusudur, üstüne karo başına 16 instanced 3D sap (mobilde 4) — toplam 12.288 sap) + tarlayı santimi santimine kaplayan çapraz kart buğday katmanı (karo başına 100 kart, mobilde 49
+toplam 76.800/37.632 kart dizilir; karo
 biçilince saplar gizlenir, anız dokusu kalır.
   İkisi de `models/wheat-gen.py` ile üretilir (`python3 wheat-gen.py`).
   Önizlemeler: `preview-wheat-front.png`, `preview-wheat-iso.png`,
