@@ -78,6 +78,7 @@
     border-radius:50%; animation:sp 0.9s linear infinite; }
   @keyframes sp { to { transform:rotate(360deg); } }
   .hidden { display:none !important; }
+  #farmCard{display:none}
   #farmCard .val{font-size:13px}
   #invVal{font-size:11.5px; line-height:1.4; margin:4px 0 2px; color:#ffe9b0; font-weight:700}
   #orderVal{font-size:11px; line-height:1.5; margin:2px 0 6px; color:#bfe3ff}
@@ -422,8 +423,6 @@ for(let i=0;i<26;i++){
 addSprite(barnTex, -52, -9, 17, 12.7);                    // ahır+silo (2D)
 
 /* depo işareti (zıplayan tabela) */
-const sign = addSprite(signTex, (DEPOT.x0+DEPOT.x1)/2, (DEPOT.z0+DEPOT.z1)/2, 11, 3.4, 9);
-sign.center.set(0.5,0.5);
 
 /* bulutlar */
 const clouds = [];
@@ -992,7 +991,6 @@ addEventListener('keydown', (e)=>{
   if(e.code==='Digit1') setActive('combine');
   if(e.code==='Digit2') setActive('collector');
   if(e.code==='Digit3') setActive('jd');
-  if(e.code==='KeyE') interactNearest();
   if(e.code==='Equal'||e.code==='NumpadAdd') zoomBy(0.85);
   if(e.code==='Minus'||e.code==='NumpadSubtract') zoomBy(1.18);
 });
@@ -1205,8 +1203,6 @@ function drawMinimap(){
   mm.strokeRect((DEPOT.x0+60)*sx,(DEPOT.z0+42)*sz,(DEPOT.x1-DEPOT.x0)*sx,(DEPOT.z1-DEPOT.z0)*sz);
   mm.fillStyle='#e8b93b';
   for(const b of state.bales) mm.fillRect((b.x+60)*sx-2.5,(b.z+42)*sz-2.5,5,5);
-  const farmDots = [['#ffb43a',-53,-33],['#ff7a3c',-53,-20],['#ffffff',-52,-3],['#caa472',-53,7],['#f5eedd',52,-16],['#f2a0b5',52,8],['#5db4e8',54,30],['#8fce5e',-40,-39],['#a8d84e',-20,-39],['#8fce5e',0,-39],['#f2a33c',20,-39],['#e23b4e',40,-39]];
-  for(const [col,fx,fz] of farmDots){ mm.fillStyle=col; mm.fillRect((fx+60)*sx-2.5,(fz+42)*sz-2.5,5,5); }
   for(const k of ['combine','collector','jd']){
     const v=vehicles[k];
     mm.beginPath(); mm.arc((v.x+60)*sx,(v.z+42)*sz, state.active===k?5:4, 0, 7);
@@ -1852,6 +1848,7 @@ function buildStand(x,z){
 }
 
 function buildFarm(){
+  return; // çiftlik kaldırıldı — tarla çevresi sade
   /* batı toprak yolu */
   fbox(3,0.06,54,0xcbb27f,-46.8,0.03,-12,scene);
   /* kuzey bahçe yatakları */
@@ -2090,7 +2087,6 @@ function animate(){
   farmTick(dt, t);
 
   /* canlı sahne öğeleri */
-  sign.position.y = 9 + Math.sin(t*2.2)*0.7;
   for(const cl of clouds){
     cl.position.x += dt*1.1;
     if(cl.position.x>110) cl.position.x = -110;
