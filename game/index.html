@@ -623,6 +623,7 @@ function loadVehicle(key){
     grp.add(model); scene.add(grp);
     if(v.scale) grp.scale.setScalar(v.scale);
     v.group = grp;
+    setupVehicleAnim(key, v, grp);
     /* yük balyaları (traktör römorku üstünde mini 2D balyalar) */
     if(key==='collector'){
       v.loadSprites = [];
@@ -1953,6 +1954,88 @@ function interactNearest(){
   else toast('🏡 Binalar batıda, yataklar kuzeyde');
 }
 
+
+/* ================================================================
+   ARAÇ PARÇA ANİMASYONLARI — makara, tabla burgusu, bıçak çubuğu,
+   dönen tekerlekler, direksiyon (traktör ön / biçerdöver arka), flaşör
+   ================================================================ */
+function findParts(root, rx){
+  const parts = [];
+  root.traverse(o=>{ if(o.isMesh && rx.test(o.name||'')) parts.push(o); });
+  return parts;
+}
+function makePivot(grp, parts){
+  if(!parts.length) return null;
+  grp.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  for(const p of parts) box.union(new THREE.Box3().setFromObject(p));
+  const centerW = box.getCenter(new THREE.Vector3());
+  const centerL = grp.worldToLocal(centerW.clone());
+  const size = box.getSize(new THREE.Vector3());
+  const pivot = new THREE.Group();
+  pivot.position.copy(centerL);
+  grp.add(pivot);
+  pivot.updateMatrixWorld(true);
+  for(const p of parts) pivot.attach(p);
+  return { pivot, size };
+}
+function setupVehicleAnim(key, v, grp){
+  v.key = key; v.steerVis = 0;
+  const A = { wheels:[], augers:[], reel:null, cutter:null, beaconMats:[] };
+  const cornerParts = new Map();
+  grp.traverse(o=>{
+    if(!o.isMesh) return;
+    const n = o.name||'';
+    const m = n.match(/^wheel_([a-z]+)_(?:tire|rim|hub|lug|nut)/) || n.match(/^(trailer_wheel_[lr])_(?:tire|rim|hub|lug|nut)/);
+    if(m){ if(!cornerParts.has(m[1])) cornerParts.set(m[1], []); cornerParts.get(m[1]).push(o); }
+  });
+  for(const [corner, parts] of cornerParts){
+    const spin = makePivot(grp, parts);
+    if(!spin) continue;
+    const r = Math.max(0.12, spin.size.y/2);
+    let steer = null, steerAmt = 0;
+    if(key==='collector' && corner.startsWith('f')) steerAmt = 0.5;       // traktör: ön tekerlek direksiyonu
+    if(key!=='collector' && corner.startsWith('r')) steerAmt = -0.4;      // biçerdöver: arka tekerlek direksiyonu
+    if(steerAmt!==0){
+      steer = new THREE.Group();
+      steer.position.copy(spin.pivot.position);
+      grp.add(steer);
+      steer.updateMatrixWorld(true);
+      steer.attach(spin.pivot);
+    }
+    A.wheels.push({ spin: spin.pivot, steer, steerAmt, r });
+  }
+  const reelParts = findParts(grp, /^reel_(bat|spider|spoke|tine|shaft)/);
+  if(reelParts.length) A.reel = makePivot(grp, reelParts);
+  for(const rx of [/^header_auger/, /^header_drum/]){
+    const ps = findParts(grp, rx);
+    if(ps.length){ const p = makePivot(grp, ps); if(p) A.augers.push(p); }
+  }
+  const cutters = findParts(grp, /^cutter_beam/);
+  if(cutters.length) A.cutter = { mesh: cutters[0], baseZ: cutters[0].position.z };
+  for(const b of findParts(grp, /^beacon$/)){
+    const ms = Array.isArray(b.material) ? b.material : [b.material];
+    for(const mm of ms) if(mm && !A.beaconMats.includes(mm)) A.beaconMats.push(mm);
+  }
+  v.anim = A;
+}
+function animateVehicle(v, dt, t, steerIn){
+  const A = v.anim; if(!A) return;
+  const sp = v.speed;
+  for(const w of A.wheels) w.spin.rotation.z -= sp*dt/w.r;
+  const si = (state.active===v.key) ? (steerIn||0) : 0;
+  v.steerVis = (v.steerVis||0) + (si - (v.steerVis||0))*Math.min(1, dt*7);
+  for(const w of A.wheels) if(w.steer) w.steer.rotation.y = v.steerVis*w.steerAmt;
+  const harv = v.harvester && state.active===v.key && Math.abs(sp)>0.3;
+  if(A.reel) A.reel.pivot.rotation.z -= dt*(Math.abs(sp)*0.55 + (harv?1.6:0));
+  for(const a of A.augers) a.pivot.rotation.z -= dt*((harv?7:0) + Math.abs(sp)*0.9);
+  if(A.cutter) A.cutter.mesh.position.z = A.cutter.baseZ + Math.sin(t*30)*0.055*(harv?1:0);
+  if(A.beaconMats.length){
+    const k = Math.sin(t*6.5) > 0 ? 1.8 : 0.05;
+    for(const m of A.beaconMats) if(m.emissiveIntensity!==undefined) m.emissiveIntensity = k;
+  }
+}
+
 function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -1966,6 +2049,10 @@ function animate(){
   updateAudio(dt);
   collectorLogic(vehicles.collector, ft);
   depotLogic(vehicles[state.active], dt);
+  const steerIn = state.started ? ((inp.left?1:0)-(inp.right?1:0)) : 0;
+  animateVehicle(vehicles.combine, dt, t, steerIn);
+  animateVehicle(vehicles.collector, dt, t, steerIn);
+  animateVehicle(vehicles.jd, dt, t, steerIn);
   if(state.wheatLeft===0) checkWin();
 
   /* toz */
