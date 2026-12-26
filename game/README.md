@@ -41,7 +41,7 @@ npx sculta-3d eval --strict --scene --out combine.glb   --render preview-combine
 npx sculta-3d eval --strict --scene --out collector.glb --render preview-collector.png --view iso models/collector.sculta
 ```
 
-- `models/combine.sculta` — biçerdöver: gövde, buğday tankı, kabin camı, tabla,
+- `models/combine-gen.py` → `models/combine.sculta` — biçerdöver (Case IH tarzı, 330+ parça): tabla, kafes makara, sivri dividerlar, besleme hunisi, loft gövde/tank, katlı boşaltma burgusu, merdivenli kabin, sırtlı lastikler: gövde, buğday tankı, kabin camı, tabla,
   makara, boşaltma burgusu, tekerlekler, farlar…
 - `models/collector.sculta` — traktör + balya römorku (toplama kolu ve makarasıyla).
 - `models/wheat.sculta` — yetişkin buğday sapı (tek örnek, ~1.07 m): boğumlu sap
