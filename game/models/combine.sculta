@@ -1,0 +1,78 @@
+# Biçerdöver (Combine Harvester) — Sculta-Pipe, Z-up, metre
+# Forward = +X, ground z=0. Multi-part scene: --scene ile GLB'ye aktarılır.
+# Oyundaki tek 3D modellerden biri: hasat aracı.
+
+body = box(5.2, 2.1, 1.1, at=(0, 0, 1.15))
+  | bevel(vertical, 0.08, segs=2)
+  | mat("combine_red", color=(0.78, 0.12, 0.10), metallic=0.25, roughness=0.45)
+
+tank = box(3.4, 1.9, 0.75, at=(-0.7, 0, 2.05))
+  | bevel(vertical, 0.06, segs=2)
+  | mat("combine_red_dark", color=(0.62, 0.09, 0.08), metallic=0.25, roughness=0.5)
+
+tank_top = box(3.0, 1.6, 0.12, at=(-0.7, 0, 2.48))
+  | mat("tank_grey", color=(0.35, 0.36, 0.38), metallic=0.4, roughness=0.6)
+
+cab = box(1.5, 1.7, 1.5, at=(1.85, 0, 2.45))
+  | bevel(vertical, 0.05, segs=2)
+  | mat("combine_red", color=(0.78, 0.12, 0.10), metallic=0.25, roughness=0.45)
+
+glass = box(1.25, 1.5, 0.95, at=(2.05, 0, 2.5))
+  | mat("cab_glass", color=(0.08, 0.16, 0.24), metallic=0.7, roughness=0.15)
+
+roof = box(1.6, 1.8, 0.12, at=(1.85, 0, 3.26))
+  | mat("roof_grey", color=(0.25, 0.26, 0.28), metallic=0.3, roughness=0.6)
+
+header = box(0.9, 4.6, 0.55, at=(3.05, 0, 0.55))
+  | bevel(vertical, 0.05, segs=2)
+  | mat("header_black", color=(0.10, 0.10, 0.11), metallic=0.4, roughness=0.55)
+
+header_cutter = box(0.35, 4.6, 0.18, at=(3.55, 0, 0.32))
+  | mat("cutter_steel", color=(0.55, 0.56, 0.58), metallic=0.8, roughness=0.3)
+
+reel = cyl(0.38, 4.2, segs=12, axis=y, at=(3.35, 0, 0.85))
+  | mat("reel_yellow", color=(0.95, 0.75, 0.10), metallic=0.3, roughness=0.5)
+
+feeder = box(1.6, 1.1, 0.5, at=(2.35, 0, 0.95))
+  | mat("feeder_grey", color=(0.30, 0.30, 0.32), metallic=0.5, roughness=0.5)
+
+auger = cyl(0.14, 3.6, segs=12, axis=y, at=(-0.7, 0, 2.75))
+  | mat("auger_steel", color=(0.60, 0.61, 0.63), metallic=0.8, roughness=0.35)
+
+auger_arm = cyl(0.11, 2.6, segs=10, axis=x, at=(-0.7, 1.15, 2.75))
+  | mat("auger_steel", color=(0.60, 0.61, 0.63), metallic=0.8, roughness=0.35)
+
+exhaust = cyl(0.09, 1.1, segs=10, at=(0.9, 0.75, 2.9))
+  | mat("exhaust_dark", color=(0.15, 0.15, 0.16), metallic=0.6, roughness=0.5)
+
+wheel_fl = cyl(0.75, 0.5, segs=20, axis=y, at=(1.7, 1.05, 0.75))
+  | mat("tire_black", color=(0.05, 0.05, 0.05), metallic=0.0, roughness=0.9)
+wheel_fr = cyl(0.75, 0.5, segs=20, axis=y, at=(1.7, -1.05, 0.75))
+  | mat("tire_black", color=(0.05, 0.05, 0.05), metallic=0.0, roughness=0.9)
+wheel_rl = cyl(0.55, 0.4, segs=20, axis=y, at=(-1.9, 1.0, 0.55))
+  | mat("tire_black", color=(0.05, 0.05, 0.05), metallic=0.0, roughness=0.9)
+wheel_rr = cyl(0.55, 0.4, segs=20, axis=y, at=(-1.9, -1.0, 0.55))
+  | mat("tire_black", color=(0.05, 0.05, 0.05), metallic=0.0, roughness=0.9)
+
+hub_fl = cyl(0.32, 0.52, segs=12, axis=y, at=(1.7, 1.05, 0.75))
+  | mat("hub_grey", color=(0.70, 0.70, 0.72), metallic=0.7, roughness=0.4)
+hub_fr = cyl(0.32, 0.52, segs=12, axis=y, at=(1.7, -1.05, 0.75))
+  | mat("hub_grey", color=(0.70, 0.70, 0.72), metallic=0.7, roughness=0.4)
+hub_rl = cyl(0.24, 0.42, segs=12, axis=y, at=(-1.9, 1.0, 0.55))
+  | mat("hub_grey", color=(0.70, 0.70, 0.72), metallic=0.7, roughness=0.4)
+hub_rr = cyl(0.24, 0.42, segs=12, axis=y, at=(-1.9, -1.0, 0.55))
+  | mat("hub_grey", color=(0.70, 0.70, 0.72), metallic=0.7, roughness=0.4)
+
+chute = box(0.8, 1.6, 0.5, at=(-2.85, 0, 0.9))
+  | mat("chute_black", color=(0.12, 0.12, 0.13), metallic=0.3, roughness=0.7)
+
+ladder = box(0.08, 0.5, 1.6, at=(1.1, 1.08, 1.1))
+  | mat("ladder_steel", color=(0.55, 0.56, 0.58), metallic=0.8, roughness=0.4)
+
+light_l = box(0.08, 0.22, 0.12, at=(2.62, 0.55, 3.0))
+  | mat("light", color=(1.0, 0.95, 0.75), emissive=(1.0, 0.95, 0.75), emissive_strength=2.0)
+light_r = box(0.08, 0.22, 0.12, at=(2.62, -0.55, 3.0))
+  | mat("light", color=(1.0, 0.95, 0.75), emissive=(1.0, 0.95, 0.75), emissive_strength=2.0)
+
+stripe = box(4.6, 2.14, 0.18, at=(0.1, 0, 1.35))
+  | mat("stripe_yellow", color=(0.95, 0.75, 0.10), metallic=0.2, roughness=0.5)

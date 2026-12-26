@@ -1,0 +1,53 @@
+# 🌾 Hasat Zamanı — İzometrik Tarım Oyunu
+
+2D izometrik bir tarım oyunu. Oyundaki **tek 3D modeller** araçlardır; araçlar
+bu deponun dili **Sculta** ile üretilip GLB olarak oyuna gömülmüştür. Tarla,
+ağaçlar, ahır, balyalar ve efektlerin tamamı 2D'dir (canvas dokuları + sprite'lar).
+
+## Oynanış
+
+1. **Biçerdöverle** (kırmızı) buğdayı biç — tabla (header) genişliğince biçer,
+   arkanda anız + saman şeridi kalır, düzenli aralıklarla balya oluşur.
+2. Buğday tankı (80 t) dolunca batıdaki **DEPO** bölgesine gidip siloya boşalt (₺ kazan).
+3. **Tab** ile balya traktörüne geç, balyaları römorkuna topla (8 kapasite),
+   DEPO'da sat (₺350/balya).
+4. Yakıt DEPO'da otomatik dolar. Tüm buğdayı biçip balyaları satarsan kazanırsın!
+
+| Tuş | İşlev |
+|---|---|
+| `W A S D` / ok tuşları | Sür / yönlendir |
+| `Shift` | Hızlı sür |
+| `Tab` veya `1` / `2` | Araç değiştir |
+| `+` / `−`, fare tekerleği | Kamerayı yakınlaştır / uzaklaştır |
+
+Mobilde ekrandaki D-pad ve butonlar kullanılır.
+
+## Çalıştırma
+
+Statik site — herhangi bir HTTP sunucusu yeterli:
+
+```bash
+cd game && python3 -m http.server 8000
+# http://localhost:8000/
+```
+
+## Modeller (Sculta)
+
+Araçlar ayrı `.sculta` dosyalarından çok parçalı GLB sahnelerine çevrildi
+(Z-up → GLB Y-up; ön yönü +X):
+
+```bash
+npx sculta-3d eval --strict --scene --out combine.glb   --render preview-combine.png   --view iso models/combine.sculta
+npx sculta-3d eval --strict --scene --out collector.glb --render preview-collector.png --view iso models/collector.sculta
+```
+
+- `models/combine.sculta` — biçerdöver: gövde, buğday tankı, kabin camı, tabla,
+  makara, boşaltma burgusu, tekerlekler, farlar…
+- `models/collector.sculta` — traktör + balya römorku (toplama kolu ve makarasıyla).
+
+## Teknik notlar
+
+- Three.js (WebGL) + ortografik izometrik kamera, araç `GLTFLoader` ile yüklenir.
+- Zemin tek canvas dokusudur; biçilen her karo anında dokuya yeniden çizilir.
+- Araştırma temeli: Farming Simulator mekanikleri (tabla ile biçme, saman şeridi,
+  balya toplama) ve kazanç/yakıt dengesi.

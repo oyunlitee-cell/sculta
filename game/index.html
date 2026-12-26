@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hasat Zamanı — İzometrik Tarım Oyunu</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(#6db3e8 0%, #a8d4f0 35%, #d9eecb 78%, #b5d69a 100%);
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  #app { position:absolute; inset:0; }
+  #app canvas { display:block; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; top:0; left:0; right:0; padding:10px 12px; pointer-events:none;
+         display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; z-index:10; }
+  .card { background:rgba(20,38,22,.78); color:#f2f7e9; border:1px solid rgba(255,255,255,.25);
+          border-radius:12px; padding:7px 12px; font-size:13px; backdrop-filter:blur(4px);
+          box-shadow:0 2px 10px rgba(0,0,0,.25); pointer-events:auto; }
+  .card .lbl { font-size:10px; letter-spacing:.8px; opacity:.75; text-transform:uppercase; }
+  .card .val { font-size:17px; font-weight:700; line-height:1.15; }
+  .bar { height:7px; border-radius:4px; background:rgba(255,255,255,.18); margin-top:4px; overflow:hidden; width:130px; }
+  .bar > div { height:100%; border-radius:4px; transition:width .15s; }
+  #vehicleName { color:#ffd76a; }
+  button.hbtn { cursor:pointer; font-family:inherit; }
+
+  #switchBtn { background:#e8a020; color:#231a02; border:none; border-radius:8px; padding:6px 12px;
+    font-size:13px; font-weight:700; margin-top:4px; width:100%; }
+  #switchBtn:hover { background:#f5b53a; }
+
+  #hint { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:10;
+    background:rgba(20,38,22,.85); color:#ffe9a8; padding:8px 18px; border-radius:20px; font-size:14px;
+    border:1px solid rgba(255,233,168,.4); pointer-events:none; white-space:nowrap; max-width:94vw;
+    overflow:hidden; text-overflow:ellipsis; }
+
+  #toast { position:absolute; top:78px; left:50%; transform:translateX(-50%); z-index:11;
+    background:rgba(255,209,26,.95); color:#3a2c00; padding:9px 22px; border-radius:24px; font-size:15px;
+    font-weight:700; opacity:0; transition:opacity .3s; pointer-events:none; box-shadow:0 4px 16px rgba(0,0,0,.3);
+    white-space:nowrap; }
+
+  #minimapWrap { position:absolute; right:12px; top:86px; z-index:10; padding:8px; }
+  #minimapWrap .lbl { text-align:center; margin-bottom:4px; }
+  #minimap { display:block; border-radius:6px; }
+
+  /* ---------- Touch controls ---------- */
+  #dpad { position:absolute; right:14px; bottom:64px; z-index:12; width:138px; height:138px; pointer-events:none; }
+  #dpad button { position:absolute; width:46px; height:46px; border-radius:50%; border:2px solid rgba(255,255,255,.5);
+    background:rgba(20,38,22,.65); color:#fff; font-size:20px; pointer-events:auto; cursor:pointer; }
+  #dpad button:active { background:rgba(232,160,32,.85); }
+  #btnUp{left:46px;top:0} #btnDown{left:46px;bottom:0} #btnLeft{left:0;top:46px} #btnRight{right:0;top:46px}
+
+  #zoomBtns { position:absolute; left:12px; bottom:64px; z-index:12; display:flex; flex-direction:column; gap:8px; }
+  #zoomBtns button { width:44px; height:44px; border-radius:50%; border:2px solid rgba(255,255,255,.5);
+    background:rgba(20,38,22,.65); color:#fff; font-size:20px; cursor:pointer; }
+  #zoomBtns button:active { background:rgba(232,160,32,.85); }
+
+  /* ---------- Overlays ---------- */
+  .overlay { position:absolute; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:rgba(8,20,10,.55); backdrop-filter:blur(3px); }
+  .panel { background:linear-gradient(#fdf6e0,#f6ecd2); border-radius:18px; padding:28px 34px; max-width:520px;
+    width:92vw; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.45); border:3px solid #8a6d2f; }
+  .panel h1 { font-size:30px; color:#4a3510; margin-bottom:4px; }
+  .panel h2 { font-size:15px; color:#7a5c22; font-weight:600; margin-bottom:14px; }
+  .panel p { font-size:14px; color:#4a4030; line-height:1.5; margin-bottom:8px; }
+  .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; text-align:left; font-size:13.5px;
+    margin:12px auto 16px; max-width:380px; color:#4a4030; }
+  .keys b { background:#fff; border:1px solid #c9b183; border-bottom-width:3px; border-radius:6px;
+    padding:1px 8px; font-family:monospace; color:#3a2c08; text-align:center; white-space:nowrap; }
+  .bigbtn { background:#5da244; color:#fff; border:none; border-radius:12px; padding:13px 38px; font-size:18px;
+    font-weight:700; cursor:pointer; box-shadow:0 4px 0 #3d7029; font-family:inherit; }
+  .bigbtn:hover { background:#6cb550; } .bigbtn:active { transform:translateY(3px); box-shadow:0 1px 0 #3d7029; }
+  #loading { z-index:30; background:rgba(8,20,10,.75); color:#fff; font-size:18px; flex-direction:column; gap:10px; }
+  #loading .spin { width:44px; height:44px; border:5px solid rgba(255,255,255,.25); border-top-color:#ffd76a;
+    border-radius:50%; animation:sp 0.9s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .hidden { display:none !important; }
+  #controlsHelp { position:absolute; left:12px; bottom:14px; z-index:10; font-size:11.5px; line-height:1.7; }
+  kbd { background:rgba(255,255,255,.9); border-radius:4px; padding:0 5px; font-family:monospace; color:#222; }
+  @media (max-width:640px){ #controlsHelp{display:none} #minimapWrap{transform:scale(.75); transform-origin:top right;} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <div class="card">
+    <div class="lbl">Aktif Araç</div>
+    <div class="val" id="vehicleName">🚜 Biçerdöver</div>
+    <button class="hbtn" id="switchBtn">Araç Değiştir [Tab]</button>
+  </div>
+  <div class="card">
+    <div class="lbl">Buğday Tankı</div>
+    <div class="val" id="tankVal">0 / 80 t</div>
+    <div class="bar"><div id="tankBar" style="width:0%;background:#e8b93b"></div></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Yakıt</div>
+    <div class="val" id="fuelVal">%100</div>
+    <div class="bar"><div id="fuelBar" style="width:100%;background:#5db4e8"></div></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Balya Yükü</div>
+    <div class="val" id="baleVal">0 / 8</div>
+    <div class="bar"><div id="baleBar" style="width:0%;background:#d9a45c"></div></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Kazanç</div>
+    <div class="val" id="moneyVal" style="color:#8ee06a">₺0</div>
+    <div style="font-size:11px;opacity:.8" id="soldVal">Silo: 0 t · Satılan balya: 0</div>
+  </div>
+  <div class="card">
+    <div class="lbl">Hasat İlerlemesi</div>
+    <div class="val" id="progVal">%0</div>
+    <div class="bar"><div id="progBar" style="width:0%;background:#7ed957"></div></div>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:5px;justify-content:center">
+    <button class="hbtn" id="soundBtn" style="background:#374f38;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:5px 10px;font-size:13px">🔊 Ses Açık</button>
+    <button class="hbtn" id="restartBtn" style="background:#374f38;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:5px 10px;font-size:13px">↺ Yeniden Başlat</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="hint">🚜 Biçerdöverle buğdayı biç — tarlanın batısındaki DEPO'ya gidip tankı boşalt!</div>
+
+<div class="card" id="minimapWrap">
+  <div class="lbl">🗺️ Tarla</div>
+  <canvas id="minimap" width="180" height="126"></canvas>
+</div>
+
+<div id="controlsHelp" class="card">
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Ok tuşları — Sür<br>
+  <kbd>Shift</kbd> — Hızlı git &nbsp; <kbd>Tab</kbd> — Araç değiştir<br>
+  <kbd>+</kbd>/<kbd>−</kbd> veya tekerlek — Kamera yakınlaştır
+</div>
+
+<div id="dpad">
+  <button id="btnUp">▲</button><button id="btnLeft">◀</button>
+  <button id="btnRight">▶</button><button id="btnDown">▼</button>
+</div>
+<div id="zoomBtns">
+  <button id="zoomIn">+</button><button id="zoomOut">−</button>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <div class="panel">
+    <h1>🌾 Hasat Zamanı</h1>
+    <h2>İzometrik Tarım Oyunu — 3D araçlar Sculta ile üretildi</h2>
+    <p><b>1.</b> Kırmızı <b>biçerdöverle</b> buğday tarlasını biç. Tank dolunca batıdaki <b>DEPO</b>'ya gidip siloya boşalt.</p>
+    <p><b>2.</b> Biçerdöverin arkasında kalan saman şeritlerinden oluşan <b>balyaları</b>, mavi <b>traktörle</b> topla.</p>
+    <p><b>3.</b> Balyalari de DEPO'ya götürüp sat, servet yap! ⛽ Yakıt biterse DEPO'da dolum yap.</p>
+    <div class="keys">
+      <b>W A S D / ←↑→↓</b><span>Aracı sür ve yönlendir</span>
+      <b>Shift</b><span>Hızlı sür</span>
+      <b>Tab veya 1 / 2</b><span>Biçerdöver ↔ Traktör değiştir</span>
+      <b>+ / − , Tekerlek</b><span>Kamerayı yakınlaştır / uzaklaştır</span>
+    </div>
+    <button class="bigbtn" id="startBtn">🚜 Hasada Başla!</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="winOverlay">
+  <div class="panel">
+    <h1>🏆 Hasat Tamam!</h1>
+    <h2>Tarlada tek buğday başağı kalmadı!</h2>
+    <p id="winStats" style="font-size:16px"></p>
+    <button class="bigbtn" id="againBtn">↺ Tekrar Oyna</button>
+  </div>
+</div>
+
+<div class="overlay" id="loading">
+  <div class="spin"></div><div>Sculta 3D modeller yükleniyor…</div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* ================================================================
+   SABİTLER — dünya: 120 x 84 birim, karo 3 birim (40x28 karo)
+   Tarla: sütun 5..36, satır 2..25. Batı şeridi (0..4) = DEPO/dirt.
+   ================================================================ */
+const WORLD_W = 120, WORLD_D = 84, TILE = 3;
+const COLS = 40, ROWS = 28;
+const FIELD = { c0:5, c1:36, r0:2, r1:25 };
+const DEPOT = { x0:-59, x1:-47, z0:13, z1:40 };       // satış/dolum bölgesi
+const TANK_CAP = 80, YIELD = 0.25, GRAIN_PRICE = 140; // ₺/t
+const BALE_CAP = 8, BALE_PRICE = 350, BALE_EVERY = 22; // karo başına balya
+const PX = 14; // canvas tuvali: birim başına piksel
+
+const state = {
+  started:false, won:false, active:'combine',
+  tank:0, grainSold:0, money:0,
+  baleLoad:0, balesSold:0, bales: [],          // {sprite,x,z}
+  wheatLeft:0, wheatTotal:0, sinceBale:0,
+  harvestSoundT:0,
+};
+const tiles = new Uint8Array(COLS*ROWS); // 0=diğer 1=buğday 2=aniz(sap)
+const rand = (n)=>{ let x = Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); };
+const tileIdx = (c,r)=> r*COLS+c;
+const worldToTile = (x,z)=>({ c:Math.floor((x+WORLD_W/2)/TILE), r:Math.floor((z+WORLD_D/2)/TILE) });
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ================================================================
+   ZEMİN — tek büyük canvas dokusu (2D), biçilen karo anında güncellenir
+   ================================================================ */
+const gCanvas = document.createElement('canvas');
+gCanvas.width = WORLD_W*PX; gCanvas.height = WORLD_D*PX;
+const g = gCanvas.getContext('2d');
+
+function drawTile(c, r){
+  const x = c*TILE*PX, y = r*TILE*PX, s = TILE*PX, n = c*31+r*977;
+  const inField = c>=FIELD.c0 && c<=FIELD.c1 && r>=FIELD.r0 && r<=FIELD.r1;
+  const isDepotStrip = c < FIELD.c0;
+  const st = tiles[tileIdx(c,r)];
+  if (inField && st===1){                                   // olgun buğday
+    const grd = g.createLinearGradient(x,y,x,y+s);
+    const v = rand(n);
+    grd.addColorStop(0, v>0.5 ? '#dcb04a' : '#d3a63e');
+    grd.addColorStop(1, v>0.5 ? '#c99b38' : '#bd8f2f');
+    g.fillStyle = grd; g.fillRect(x,y,s,s);
+    g.strokeStyle = 'rgba(146,104,28,.55)'; g.lineWidth = 1.6;
+    for(let i=0;i<6;i++){ const lx = x+6+i*7+rand(n+i)*3;    // sıralar (x yönü)
+      g.beginPath(); g.moveTo(x,lx-y+x); g.lineTo(x+s, lx-y+x); g.stroke(); }
+    g.strokeStyle = 'rgba(255,226,140,.85)';
+    for(let i=0;i<26;i++){ const gx=x+rand(n+i*3)*s, gy=y+rand(n+i*7)*s;
+      g.beginPath(); g.moveTo(gx,gy); g.lineTo(gx+1.5,gy-6-rand(n+i)*4); g.stroke();
+      g.fillStyle='rgba(255,232,150,.9)'; g.fillRect(gx-1,gy-9-rand(n+i)*4,3,4); }
+    g.fillStyle='rgba(0,0,0,.10)'; g.fillRect(x,y+s-3,s,3);
+  } else if (inField && st===2){                            // biçilmiş anız + saman şeridi
+    g.fillStyle = rand(n)>0.5 ? '#c7a55e' : '#bfa057'; g.fillRect(x,y,s,s);
+    g.strokeStyle='rgba(120,90,35,.6)'; g.lineWidth=1.4;
+    for(let i=0;i<16;i++){ const gx=x+rand(n+i*5)*s, gy=y+rand(n+i*11)*s;
+      g.beginPath(); g.moveTo(gx,gy); g.lineTo(gx+2,gy-5); g.stroke(); }
+    g.fillStyle='rgba(232,201,116,.75)'; g.fillRect(x+s*0.32,y+s*0.08,s*0.36,s*0.84); // şerit
+  } else if (isDepotStrip){                                 // toprak depo şeridi
+    g.fillStyle = rand(n)>0.45 ? '#a3805a' : '#9a7752'; g.fillRect(x,y,s,s);
+    g.fillStyle='rgba(70,50,28,.25)';
+    for(let i=0;i<7;i++) g.fillRect(x+rand(n+i*13)*s, y+rand(n+i*17)*s, 4, 3);
+    g.fillStyle='rgba(60,44,24,.18)'; g.fillRect(x, y+s*0.42, s, 5);
+  } else {                                                  // çayır / sınır
+    g.fillStyle = rand(n)>0.5 ? '#6fae4e' : '#67a348'; g.fillRect(x,y,s,s);
+    g.fillStyle='rgba(255,255,220,.16)';
+    for(let i=0;i<8;i++) g.fillRect(x+rand(n+i*19)*s, y+rand(n+i*23)*s, 3, 5);
+    g.fillStyle='rgba(0,0,0,.08)'; g.fillRect(x+s-2,y,2,s);
+  }
+}
+function drawDepotMarkings(){
+  const x0=(DEPOT.x0+WORLD_W/2)*PX, x1=(DEPOT.x1+WORLD_W/2)*PX;
+  const y0=(DEPOT.z0+WORLD_D/2)*PX, y1=(DEPOT.z1+WORLD_D/2)*PX;
+  g.strokeStyle='#ffd76a'; g.lineWidth=5; g.setLineDash([16,10]);
+  g.strokeRect(x0,y0,x1-x0,y1-y0); g.setLineDash([]);
+  g.fillStyle='rgba(255,215,106,.92)'; g.font='bold 34px sans-serif'; g.textAlign='center';
+  g.fillText('💰 DEPO', (x0+x1)/2, y0+46);
+  g.font='bold 19px sans-serif'; g.fillText('satış · dolum', (x0+x1)/2, y0+74);
+}
+function drawGroundAll(){ for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) drawTile(c,r); drawDepotMarkings(); }
+
+/* ================================================================
+   2D SPRITE DOKULAR (canvas ile çizilir — ortam tamamen 2D)
+   ================================================================ */
+function makeTex(w,h,draw){
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+  draw(cv.getContext('2d'), w, h);
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+const treeTex = makeTex(256,300,(c)=>{
+  c.fillStyle='#6b4a2a'; c.fillRect(118,190,20,95);
+  const blobs=[[128,95,72],[82,140,52],[174,140,52],[128,150,62]];
+  for(const [x,y,r] of blobs){ c.fillStyle='#3f7d2e'; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); }
+  for(const [x,y,r] of blobs){ c.fillStyle='#54963f'; c.beginPath(); c.arc(x-8,y-10,r*0.7,0,7); c.fill(); }
+  c.fillStyle='#e2574c';
+  for(let i=0;i<9;i++){ c.beginPath(); c.arc(70+rand(i*3)*120, 70+rand(i*7)*90, 7, 0, 7); c.fill(); }
+});
+const barnTex = makeTex(640,480,(c)=>{
+  c.fillStyle='#b8bcc0'; c.beginPath(); c.arc(520,180,62,0,7); c.fill();        // silo
+  c.fillStyle='#9aa0a4'; c.beginPath(); c.arc(520,180,44,0,7); c.fill();
+  c.fillStyle='#c9ced2'; c.beginPath(); c.moveTo(458,175); c.quadraticCurveTo(520,95,582,175); c.closePath(); c.fill();
+  c.fillStyle='#a83226'; c.fillRect(60,190,360,250);                            // ahır gövde
+  c.fillStyle='#7c2118'; c.beginPath(); c.moveTo(30,195); c.lineTo(240,70); c.lineTo(450,195); c.closePath(); c.fill();
+  c.fillStyle='#5d1810'; c.beginPath(); c.moveTo(30,195); c.lineTo(240,70); c.lineTo(450,195); c.lineTo(420,195); c.lineTo(240,95); c.lineTo(60,195); c.closePath(); c.fill();
+  c.fillStyle='#e8e0d0'; c.fillRect(60,190,360,10);
+  c.fillStyle='#6e1d13'; c.fillRect(165,290,150,150);                  // kapı
+  c.strokeStyle='#e8e0d0'; c.lineWidth=7; c.strokeRect(165,290,150,150);
+  c.beginPath(); c.moveTo(165,290); c.lineTo(315,440); c.moveTo(315,290); c.lineTo(165,440); c.stroke();
+  c.fillStyle='#fdf6da'; c.fillRect(205,215,70,55); c.strokeRect(205,215,70,55);
+  c.fillStyle='#8a6d3b'; c.font='bold 30px sans-serif'; c.textAlign='center'; c.fillText('DEPO',240,275);
+});
+const baleTex = makeTex(200,200,(c)=>{
+  c.fillStyle='#dcb85c'; c.beginPath(); c.arc(100,100,88,0,7); c.fill();
+  c.strokeStyle='#b08a35'; c.lineWidth=5;
+  for(let r=20;r<88;r+=17){ c.beginPath(); c.arc(100,100,r,0,7); c.stroke(); }
+  c.strokeStyle='rgba(120,86,30,.7)'; c.lineWidth=3;
+  for(let r=28;r<88;r+=17){ c.beginPath(); c.arc(100,100,r,0.6,2.4); c.stroke(); }
+  c.fillStyle='#a87f2e'; c.beginPath(); c.arc(100,100,10,0,7); c.fill();
+  c.fillStyle='rgba(0,0,0,.16)'; c.beginPath(); c.ellipse(100,182,84,13,0,0,7); c.fill();
+});
+const cloudTex = makeTex(320,140,(c)=>{
+  c.fillStyle='rgba(255,255,255,.92)';
+  for(const [x,y,r] of [[90,90,42],[150,70,54],[215,88,44],[160,98,40]]){
+    c.beginPath(); c.arc(x,y,r,0,7); c.fill(); }
+});
+const puffTex = makeTex(64,64,(c)=>{
+  const gr=c.createRadialGradient(32,32,4,32,32,30);
+  gr.addColorStop(0,'rgba(220,200,160,.85)'); gr.addColorStop(1,'rgba(220,200,160,0)');
+  c.fillStyle=gr; c.fillRect(0,0,64,64);
+});
+const signTex = makeTex(512,160,(c)=>{
+  c.fillStyle='rgba(20,38,22,.85)'; c.beginPath(); c.roundRect(6,6,500,148,26); c.fill();
+  c.strokeStyle='#ffd76a'; c.lineWidth=6; c.stroke();
+  c.fillStyle='#ffd76a'; c.font='bold 74px sans-serif'; c.textAlign='center';
+  c.fillText('💰 DEPO ▼',256,106);
+});
+
+/* ================================================================
+   SAHNE
+   ================================================================ */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xd6ecff, 0x8a7a52, 0.95));
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
+sun.position.set(40,70,25); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera, {left:-85,right:85,top:65,bottom:-65,near:10,far:200});
+scene.add(sun);
+
+const FRUSTUM = 46;
+let zoom = 1;
+const camera = new THREE.OrthographicCamera(-1,1,1,-1,0.1,400);
+function resize(){
+  const w=innerWidth, h=innerHeight, a=w/h, s=FRUSTUM*zoom;
+  camera.left=-s*a/2; camera.right=s*a/2; camera.top=s/2; camera.bottom=-s/2;
+  camera.updateProjectionMatrix(); renderer.setSize(w,h);
+}
+addEventListener('resize', resize);
+
+/* zemin + uzak çayır */
+const groundTex = new THREE.CanvasTexture(gCanvas);
+groundTex.colorSpace = THREE.SRGBColorSpace;
+groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(WORLD_W, WORLD_D),
+  new THREE.MeshLambertMaterial({ map:groundTex }));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true;
+scene.add(ground);
+const far = new THREE.Mesh(new THREE.PlaneGeometry(600,600),
+  new THREE.MeshLambertMaterial({ color:0x77b157 }));
+far.rotation.x = -Math.PI/2; far.position.y = -0.15; scene.add(far);
+
+/* ağaçlar (2D billboard'lar, tarla çevresinde) */
+function addSprite(tex, x, z, w, h, y=0){
+  const m = new THREE.SpriteMaterial({ map:tex, alphaTest:0.35 });
+  const sp = new THREE.Sprite(m);
+  sp.scale.set(w,h,1); sp.position.set(x,y,z); sp.center.set(0.5,0.06);
+  scene.add(sp); return sp;
+}
+for(let i=0;i<26;i++){
+  const side = i%4; let x,z;
+  if(side===0){ x=-58+i*4.6; z=-40+rand(i)*2; }
+  else if(side===1){ x=-58+i*4.6; z=40-rand(i)*2; }
+  else if(side===2){ x=-59+rand(i)*2; z=-38+i*3; }
+  else { x=57-rand(i)*3; z=-38+(i*7)%76; }
+  const s = 5.5+rand(i*3)*2.5;
+  addSprite(treeTex, x, z, s, s*1.15);
+}
+addSprite(barnTex, -52, -9, 17, 12.7);                    // ahır+silo (2D)
+
+/* depo işareti (zıplayan tabela) */
+const sign = addSprite(signTex, (DEPOT.x0+DEPOT.x1)/2, (DEPOT.z0+DEPOT.z1)/2, 11, 3.4, 9);
+sign.center.set(0.5,0.5);
+
+/* bulutlar */
+const clouds = [];
+for(let i=0;i<7;i++){
+  const sp = addSprite(cloudTex, -90+rand(i*5)*180, -70+rand(i*9)*140, 16+rand(i)*10, 6, 26+rand(i*3)*8);
+  sp.material.depthWrite=false; clouds.push(sp);
+}
+
+/* toz parçacıkları havuzu */
+const puffs = [];
+for(let i=0;i<36;i++){
+  const m = new THREE.SpriteMaterial({ map:puffTex, transparent:true, opacity:0, depthWrite:false });
+  const sp = new THREE.Sprite(m); sp.visible=false; scene.add(sp);
+  puffs.push({ sp, life:0 });
+}
+function spawnPuff(x,y,z){
+  const p = puffs.find(p=>p.life<=0); if(!p) return;
+  p.life = 0.85; p.sp.visible = true;
+  p.sp.position.set(x,y,z); p.sp.scale.set(1.4,1.4,1);
+  p.sp.material.opacity = 0.55;
+}
+
+/* ================================================================
+   ARAÇLAR (Sculta GLB — oyundaki tek 3D modeller)
+   ================================================================ */
+const vehicles = {
+  combine:   { name:'🚜 Biçerdöver', file:'models/combine.glb',   x:-52, z:22, a:0,
+               speed:0, fuel:100, maxF:9,  maxR:-4,  accel:7,  turn:1.55, group:null },
+  collector: { name:'🚚 Balya Traktörü', file:'models/collector.glb', x:-52, z:33, a:0,
+               speed:0, fuel:100, maxF:12, maxR:-5,  accel:9,  turn:1.9, group:null },
+};
+const loader = new GLTFLoader();
+let loaded = 0;
+function loadVehicle(key){
+  loader.load(vehicles[key].file, (gltf)=>{
+    const v = vehicles[key];
+    const grp = new THREE.Group();
+    const model = gltf.scene;
+    model.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=false; } });
+    grp.add(model); scene.add(grp);
+    v.group = grp;
+    /* yük balyaları (traktör römorku üstünde mini 2D balyalar) */
+    if(key==='collector'){
+      v.loadSprites = [];
+      for(let i=0;i<BALE_CAP;i++){
+        const m = new THREE.SpriteMaterial({ map:baleTex, alphaTest:0.3 });
+        const sp = new THREE.Sprite(m);
+        const col = i%2, row = Math.floor(i/2);
+        sp.position.set(-3.5 + row*0.95 - 0.95, 1.75 + (row>=2?0.85:0), col===0?0.48:-0.48);
+        sp.scale.set(1.25,1.25,1); sp.visible=false;
+        grp.add(sp); v.loadSprites.push(sp);
+      }
+    }
+    if(++loaded===2) document.getElementById('loading').classList.add('hidden');
+  }, undefined, (e)=>{ console.error(e); document.getElementById('loading').innerHTML='❌ Model yüklenemedi: '+vehicles[key].file; });
+}
+loadVehicle('combine'); loadVehicle('collector');
+
+/* ================================================================
+   SES (WebAudio — başlat butonuyla açılır)
+   ================================================================ */
+let audioCtx=null, soundOn=true;
+function beep(freq, dur=0.09, type='sine', gain=0.12, when=0){
+  if(!soundOn || !audioCtx) return;
+  const t = audioCtx.currentTime + when;
+  const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+  o.type=type; o.frequency.value=freq;
+  gn.gain.setValueAtTime(gain,t); gn.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(gn).connect(audioCtx.destination); o.start(t); o.stop(t+dur);
+}
+const sfxHarvest = ()=>beep(190+Math.random()*60, .04, 'square', .045);
+const sfxBale    = ()=>{ beep(620,.1,'sine',.15); beep(930,.14,'sine',.15,.09); };
+const sfxSell    = ()=>{ beep(880,.09,'triangle',.16); beep(1174,.09,'triangle',.16,.09); beep(1568,.18,'triangle',.16,.18); };
+const sfxSwitch  = ()=>beep(440,.07,'sine',.1);
+
+/* ================================================================
+   GİRİŞ
+   ================================================================ */
+const keys = {};
+let touchDir = { up:false, down:false, left:false, right:false };
+addEventListener('keydown', (e)=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if(e.code==='Tab') switchVehicle();
+  if(e.code==='Digit1') setActive('combine');
+  if(e.code==='Digit2') setActive('collector');
+  if(e.code==='Equal'||e.code==='NumpadAdd') zoomBy(0.85);
+  if(e.code==='Minus'||e.code==='NumpadSubtract') zoomBy(1.18);
+});
+addEventListener('keyup', (e)=>{ keys[e.code]=false; });
+addEventListener('wheel', (e)=>{ zoomBy(e.deltaY>0?1.1:0.9); }, { passive:true });
+function zoomBy(f){ zoom = clamp(zoom*f, 0.45, 2.4); resize(); }
+document.getElementById('zoomIn').onclick  = ()=>zoomBy(0.82);
+document.getElementById('zoomOut').onclick = ()=>zoomBy(1.22);
+
+function bindHold(id, prop){
+  const el = document.getElementById(id);
+  const on = (e)=>{ e.preventDefault(); touchDir[prop]=true; };
+  const off = (e)=>{ e.preventDefault(); touchDir[prop]=false; };
+  el.addEventListener('pointerdown',on); el.addEventListener('pointerup',off);
+  el.addEventListener('pointerleave',off); el.addEventListener('pointercancel',off);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+bindHold('btnUp','up'); bindHold('btnDown','down'); bindHold('btnLeft','left'); bindHold('btnRight','right');
+
+function input(){
+  return {
+    fwd: keys.KeyW||keys.ArrowUp||touchDir.up,
+    back: keys.KeyS||keys.ArrowDown||touchDir.down,
+    left: keys.KeyA||keys.ArrowLeft||touchDir.left,
+    right: keys.KeyD||keys.ArrowRight||touchDir.right,
+    fast: keys.ShiftLeft||keys.ShiftRight,
+  };
+}
+
+/* ================================================================
+   OYUN MANTIĞI
+   ================================================================ */
+const $ = id=>document.getElementById(id);
+let toastTimer=null;
+function toast(msg, ms=2400){
+  const t=$('toast'); t.textContent=msg; t.style.opacity=1;
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.opacity=0, ms);
+}
+function setActive(k){
+  if(state.active===k) return;
+  state.active=k; sfxSwitch();
+  toast(k==='combine' ? '🚜 Biçerdöver kontrolde' : '🚚 Balya traktörü kontrolde', 1400);
+}
+function switchVehicle(){ setActive(state.active==='combine' ? 'collector' : 'combine'); }
+$('switchBtn').onclick = switchVehicle;
+
+function inDepot(x,z){ return x>=DEPOT.x0 && x<=DEPOT.x1 && z>=DEPOT.z0 && z<=DEPOT.z1; }
+function fwdOf(v){ return { x:Math.cos(v.a), z:Math.sin(v.a) }; }
+
+function spawnBale(x,z){
+  const m = new THREE.SpriteMaterial({ map:baleTex, alphaTest:0.3 });
+  const sp = new THREE.Sprite(m);
+  sp.scale.set(2.1,2.1,1); sp.center.set(0.5,0.06);
+  sp.position.set(x,0,z); scene.add(sp);
+  state.bales.push({ sp, x, z });
+}
+function removeBale(i){
+  scene.remove(state.bales[i].sp); state.bales.splice(i,1);
+}
+
+function cutAt(x,z){
+  const {c,r} = worldToTile(x,z);
+  if(c<FIELD.c0||c>FIELD.c1||r<FIELD.r0||r>FIELD.r1) return false;
+  if(tiles[tileIdx(c,r)]!==1) return false;
+  tiles[tileIdx(c,r)] = 2;
+  drawTile(c,r); groundTex.needsUpdate = true;
+  state.wheatLeft--; state.tank = Math.min(TANK_CAP, state.tank+YIELD);
+  state.sinceBale++;
+  state.harvestSoundT -= 1;
+  if(state.harvestSoundT<=0){ sfxHarvest(); state.harvestSoundT=5; }
+  return true;
+}
+
+function updateVehicle(v, isActive, dt, inp, t){
+  const f = fwdOf(v);
+  if(isActive && state.started){
+    if(inp.fwd && v.fuel>0) v.speed += v.accel*dt*(inp.fast?1.7:1);
+    if(inp.back && v.fuel>0) v.speed -= v.accel*0.8*dt;
+    if(!inp.fwd && !inp.back) v.speed *= Math.pow(0.12, dt);       // yuvarlanma direnci
+    const maxF = v.maxF*(inp.fast?1.55:1);
+    v.speed = clamp(v.speed, v.maxR, maxF);
+    const steer = (inp.left?1:0) - (inp.right?1:0);
+    const turnF = clamp(Math.abs(v.speed)/2.2, 0, 1) * Math.sign(v.speed||1);
+    v.a += steer * v.turn * turnF * dt;
+    if(Math.abs(v.speed)>0.1) v.fuel = Math.max(0, v.fuel - dt*(inp.fast?1.5:0.75));
+  } else {
+    v.speed *= Math.pow(0.05, dt);
+  }
+  v.a = ((v.a%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+  v.x = clamp(v.x + f.x*v.speed*dt, -58.6, 58.6);
+  v.z = clamp(v.z + f.z*v.speed*dt, -40.6, 40.6);
+  if(v.group){
+    v.group.position.set(v.x, Math.abs(v.speed)>0.4 ? Math.sin(t*22+v.x)*0.012 : 0, v.z);
+    v.group.rotation.y = -v.a;
+  }
+  return f;
+}
+
+function harvestLogic(v, f, dt){
+  if(state.active!=='combine' || v.speed < 0.4) return;
+  const left = { x:f.z, z:-f.x };
+  const hx = v.x + f.x*3.55, hz = v.z + f.z*3.55;          // tabla (header) merkezi
+  let cut=false;
+  for(const off of [-2.2,-1.1,0,1.1,2.2])
+    if(cutAt(hx+left.x*off, hz+left.z*off)) cut=true;
+  if(cut && state.tank>=TANK_CAP) toast('🌾 Tank doldu! DEPO\'ya gidip siloya boşalt (batı).', 1800);
+  if(state.sinceBale>=BALE_EVERY){
+    state.sinceBale=0;
+    spawnBale(v.x - f.x*3.4 + (Math.random()-0.5)*1.4, v.z - f.z*3.4 + (Math.random()-0.5)*1.4);
+  }
+}
+
+function collectorLogic(v, f){
+  if(state.active!=='collector') return;
+  const tx = v.x - f.x*3.4, tz = v.z - f.z*3.4;            // römork merkezi
+  for(let i=state.bales.length-1;i>=0;i--){
+    const b = state.bales[i];
+    if(Math.hypot(b.x-tx, b.z-tz) < 2.1){
+      if(state.baleLoad < BALE_CAP){
+        removeBale(i); state.baleLoad++; sfxBale();
+        vehicles.collector.loadSprites[state.baleLoad-1].visible = true;
+        toast(`🧱 Balya toplandı! (${state.baleLoad}/${BALE_CAP})`, 1200);
+      } else { toast('⚠️ Römork dolu! DEPO\'ya gidip sat.', 1600); }
+      break;
+    }
+  }
+}
+
+function depotLogic(v){
+  if(!inDepot(v.x, v.z)) return;
+  if(state.active==='combine' && state.tank>0){
+    const amt = state.tank; state.tank=0; state.grainSold+=amt;
+    state.money += Math.round(amt*GRAIN_PRICE); sfxSell();
+    toast(`🌾 ${amt.toFixed(1)} t buğday siloya boşaltıldı (+₺${Math.round(amt*GRAIN_PRICE)})`);
+  }
+  if(state.active==='collector' && state.baleLoad>0){
+    const n = state.baleLoad; state.baleLoad=0; state.balesSold+=n;
+    state.money += n*BALE_PRICE; sfxSell();
+    vehicles.collector.loadSprites.forEach(s=>s.visible=false);
+    toast(`🧱 ${n} balya satıldı (+₺${n*BALE_PRICE})`);
+    checkWin();
+  }
+  if(v.fuel<100) v.fuel = Math.min(100, v.fuel + 22*0.016*60*0.016);
+}
+function checkWin(){
+  if(state.won || state.wheatLeft>0) return;
+  if(state.tank>0 || state.baleLoad>0 || state.bales.length>0) return;
+  state.won = true;
+  $('winStats').innerHTML =
+    `💰 Toplam kazanç: <b>₺${state.money.toLocaleString('tr-TR')}</b><br>` +
+    `🌾 Siloya ${state.grainSold.toFixed(1)} t buğday · 🧱 ${state.balesSold} balya satıldı`;
+  $('winOverlay').classList.remove('hidden');
+}
+
+/* ================================================================
+   HUD + MİNİMAP
+   ================================================================ */
+const mm = $('minimap').getContext('2d');
+let mmT = 0;
+function drawMinimap(){
+  const w=180,h=126, sx=w/WORLD_W, sz=h/WORLD_D;
+  mm.fillStyle='#5d9440'; mm.fillRect(0,0,w,h);
+  mm.fillStyle='#a3805a'; mm.fillRect(0,0,(FIELD.c0*TILE)*sx,h);
+  for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++){
+    mm.fillStyle = tiles[tileIdx(c,r)]===1 ? '#d9a83e' : '#c2a15c';
+    mm.fillRect(c*TILE*sx, r*TILE*sz, TILE*sx, TILE*sz);
+  }
+  mm.strokeStyle='#ffd76a'; mm.lineWidth=2;
+  mm.strokeRect((DEPOT.x0+60)*sx,(DEPOT.z0+42)*sz,(DEPOT.x1-DEPOT.x0)*sx,(DEPOT.z1-DEPOT.z0)*sz);
+  mm.fillStyle='#e8b93b';
+  for(const b of state.bales) mm.fillRect((b.x+60)*sx-2.5,(b.z+42)*sz-2.5,5,5);
+  for(const k of ['combine','collector']){
+    const v=vehicles[k];
+    mm.beginPath(); mm.arc((v.x+60)*sx,(v.z+42)*sz, state.active===k?5:4, 0, 7);
+    mm.fillStyle = k==='combine' ? '#e0241c' : '#2456d8'; mm.fill();
+    if(state.active===k){ mm.strokeStyle='#fff'; mm.lineWidth=2; mm.stroke(); }
+  }
+}
+let lastHud = '';
+function updateHUD(){
+  const v = vehicles[state.active];
+  const pct = state.wheatTotal ? Math.round(100*(1-state.wheatLeft/state.wheatTotal)) : 0;
+  const key = [state.active, state.tank.toFixed(1), v.fuel.toFixed(0), state.baleLoad,
+               state.money, state.grainSold.toFixed(1), state.balesSold, pct].join('|');
+  if(key===lastHud) return; lastHud=key;
+  $('vehicleName').textContent = v.name;
+  $('tankVal').textContent = `${state.tank.toFixed(1)} / ${TANK_CAP} t`;
+  $('tankBar').style.width = (state.tank/TANK_CAP*100)+'%';
+  $('fuelVal').textContent = '%'+Math.round(v.fuel);
+  $('fuelBar').style.width = v.fuel+'%';
+  $('fuelBar').style.background = v.fuel<20 ? '#e8452c' : '#5db4e8';
+  $('baleVal').textContent = `${state.baleLoad} / ${BALE_CAP}`;
+  $('baleBar').style.width = (state.baleLoad/BALE_CAP*100)+'%';
+  $('moneyVal').textContent = '₺'+state.money.toLocaleString('tr-TR');
+  $('soldVal').textContent = `Silo: ${state.grainSold.toFixed(1)} t · Satılan balya: ${state.balesSold}`;
+  $('progVal').textContent = '%'+pct;
+  $('progBar').style.width = pct+'%';
+  const cv = vehicles[state.active];
+  let hint;
+  if(!state.started) hint='🚜 Başlamak için "Hasada Başla!" butonuna bas.';
+  else if(state.won) hint='🏆 Hasat tamamlandı! Tekrar oynamak için butonu kullan.';
+  else if(cv.fuel<=0) hint='⛽ Yakıt bitti! DEPO bölgesine (batı) git, dolum otomatik yapılır.';
+  else if(cv.fuel<20) hint='⚠️ Yakıt azalıyor! DEPO\'ya uğrayıp dolum yap.';
+  else if(state.active==='combine' && state.tank>=TANK_CAP) hint='🌾 Tank doldu! DEPO\'ya (batı, sarı bölge) gidip boşalt.';
+  else if(state.active==='combine' && state.bales.length>0) hint='🧱 Tarlada balyalar var! [Tab] ile traktöre geçip topla.';
+  else if(state.active==='collector' && state.baleLoad>=BALE_CAP) hint='🚚 Römork dolu! DEPO\'ya gidip balyaları sat.';
+  else if(state.active==='collector' && state.baleLoad>0) hint='🧱 Balyaları DEPO\'da satarak ₺ kazan!';
+  else if(state.active==='combine') hint='🌾 Tabla ile buğdayları biç — arkanda saman şeridi ve balyalar kalacak.';
+  else hint='🚚 Balyaların üstünden geçerek römorkuna topla.';
+  $('hint').textContent = hint;
+}
+
+/* ================================================================
+   BAŞLANGIÇ / YENİDEN BAŞLAT
+   ================================================================ */
+function resetGame(){
+  for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++)
+    tiles[tileIdx(c,r)] = 1;
+  drawGroundAll(); groundTex.needsUpdate = true;
+  state.tank=0; state.grainSold=0; state.money=0;
+  state.baleLoad=0; state.balesSold=0; state.sinceBale=0; state.won=false;
+  state.wheatLeft = (FIELD.c1-FIELD.c0+1)*(FIELD.r1-FIELD.r0+1);
+  state.wheatTotal = state.wheatLeft;
+  for(let i=state.bales.length-1;i>=0;i--) removeBale(i);
+  Object.assign(vehicles.combine,   { x:-52, z:22, a:0, speed:0, fuel:100 });
+  Object.assign(vehicles.collector, { x:-52, z:33, a:0, speed:0, fuel:100 });
+  if(vehicles.collector.loadSprites)
+    vehicles.collector.loadSprites.forEach(s=>s.visible=false);
+  state.active='combine'; lastHud='';
+  $('winOverlay').classList.add('hidden');
+}
+resetGame();
+
+$('startBtn').onclick = ()=>{
+  $('startOverlay').classList.add('hidden');
+  state.started = true;
+  if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  beep(523,.12,'triangle',.15); beep(784,.18,'triangle',.15,.1);
+  toast('🌾 Hasat başladı! İyi eğlenceler, çiftçi!');
+};
+$('againBtn').onclick = ()=>{ resetGame(); toast('↺ Yeni hasat sezonu başladı!'); };
+$('restartBtn').onclick = ()=>{ resetGame(); toast('↺ Oyun sıfırlandı!'); };
+$('soundBtn').onclick = (e)=>{
+  soundOn=!soundOn; e.target.textContent = soundOn ? '🔊 Ses Açık' : '🔇 Ses Kapalı';
+};
+
+/* ================================================================
+   ANA DÖNGÜ
+   ================================================================ */
+const camTarget = new THREE.Vector3(0,0,0);
+const clock = new THREE.Clock();
+let puffT = 0;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  const inp = input();
+
+  const fc = updateVehicle(vehicles.combine,   state.active==='combine',   dt, inp, t);
+  const ft = updateVehicle(vehicles.collector, state.active==='collector', dt, inp, t);
+  harvestLogic(vehicles.combine, fc, dt);
+  collectorLogic(vehicles.collector, ft);
+  depotLogic(vehicles[state.active], dt);
+  if(state.wheatLeft===0) checkWin();
+
+  /* toz */
+  puffT -= dt;
+  const av = vehicles[state.active];
+  if(Math.abs(av.speed)>2.5 && puffT<=0){
+    puffT = 0.09;
+    const f = fwdOf(av);
+    spawnPuff(av.x - f.x*2.6 + (Math.random()-0.5)*1.6, 0.5,
+              av.z - f.z*2.6 + (Math.random()-0.5)*1.6);
+  }
+  for(const p of puffs){
+    if(p.life<=0) continue;
+    p.life -= dt;
+    const k = 1 - p.life/0.85;
+    p.sp.scale.set(1.4+k*3, 1.4+k*3, 1);
+    p.sp.material.opacity = 0.55*(1-k);
+    if(p.life<=0) p.sp.visible=false;
+  }
+
+  /* canlı sahne öğeleri */
+  sign.position.y = 9 + Math.sin(t*2.2)*0.7;
+  for(const cl of clouds){
+    cl.position.x += dt*1.1;
+    if(cl.position.x>110) cl.position.x = -110;
+  }
+
+  /* kamera: izometrik, aktif aracı takip eder */
+  let tx, tz;
+  if(!state.started){ tx = Math.cos(t*0.07)*22; tz = Math.sin(t*0.07)*16; }
+  else { tx = av.x; tz = av.z; }
+  camTarget.x += (tx-camTarget.x)*Math.min(1,dt*4);
+  camTarget.z += (tz-camTarget.z)*Math.min(1,dt*4);
+  camera.position.set(camTarget.x+42, 42, camTarget.z+42);
+  camera.lookAt(camTarget.x, 0, camTarget.z);
+
+  updateHUD();
+  mmT -= dt; if(mmT<=0){ mmT=0.25; drawMinimap(); }
+
+  renderer.render(scene, camera);
+}
+resize();
+drawMinimap();
+animate();
+</script>
+</body>
+</html>
+dy>
+</html>
