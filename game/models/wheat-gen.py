@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""
+Yetişkin buğday (Triticum aestivum) — Sculta tasarım üreteci.
+
+Üretir:
+  wheat.sculta        tek sap (ana örnek)
+  wheat-clump.sculta  5 saplı demet (tüm parçalar transform kopyalarıyla)
+
+Teknik: sap = loft (boğumlu, hafif kıvrık, başağa doğru sarkan eksen),
+yapraklar = sheet (kemerli, uçları sarkan, hafif burgulu),
+tane = revolve (gözyaşı profili), kılçık = cone.
+Başakçıklar rachis (başak ekseni) boyunca iki sıra halinde dönüşümlü dizilir.
+
+Çalıştırma: python3 wheat-gen.py
+"""
+import math, os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# ---------------------------------------------------------------- sap ekseni
+# (z, merkez_x, yarıçap) — boğumlarda hafif şişmeler, üste başağa devam (rachis)
+STATIONS = [
+    (0.000, 0.000, 0.0125),
+    (0.030, 0.000, 0.0108),
+    (0.100, 0.001, 0.0096),
+    (0.195, 0.002, 0.0090),
+    (0.210, 0.002, 0.0100),   # boğum 1
+    (0.225, 0.002, 0.0088),
+    (0.400, 0.004, 0.0078),
+    (0.415, 0.004, 0.0087),   # boğum 2
+    (0.430, 0.004, 0.0076),
+    (0.600, 0.007, 0.0066),
+    (0.615, 0.008, 0.0075),   # boğum 3
+    (0.630, 0.008, 0.0064),
+    (0.780, 0.013, 0.0054),
+    (0.880, 0.020, 0.0047),   # başak tabanı
+    (0.915, 0.024, 0.0041),   # rachis
+    (0.950, 0.029, 0.0034),
+    (0.985, 0.035, 0.0028),
+    (1.020, 0.042, 0.0022),
+    (1.050, 0.050, 0.0017),
+    (1.070, 0.056, 0.0012),
+]
+SEG = 12
+
+def x_at(z):
+    if z <= STATIONS[0][0]:
+        return STATIONS[0][1]
+    for (z0, c0, _), (z1, c1, _) in zip(STATIONS, STATIONS[1:]):
+        if z0 <= z <= z1:
+            t = (z - z0) / (z1 - z0) if z1 > z0 else 0.0
+            return c0 + (c1 - c0) * t
+    return STATIONS[-1][1]
+
+def tau_at(z):
+    """z yüksekliğinde eksenin dikeyden sapma açısı (derece, +X'e doğru)."""
+    e = 0.005
+    return math.degrees(math.atan2(x_at(z + e) - x_at(z - e), 2 * e))
+
+def f4(v): return f"{v:.4f}"
+def f5(v): return f"{v:.5f}"
+def pt(p): return f"({f4(p[0])}, {f4(p[1])}, {f4(p[2])})"
+
+def add3(a, b): return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+def sub3(a, b): return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+def mul3(a, s): return (a[0] * s, a[1] * s, a[2] * s)
+def cross3(a, b):
+    return (a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0])
+
+# ------------------------------------------------------------------- yapraklar
+def leaf_grid(z_node, az_deg, width, p1, p2, twist_deg):
+    """Kemerli yaprak ızgarası (sheet için 7 sıra x 3 sütun).
+    p1/p2: (yatay uzaklık, dikey yükseklik) kontrol noktaları (m)."""
+    base = (x_at(z_node), 0.0, z_node)
+    az = math.radians(az_deg)
+    hu = (math.cos(az), math.sin(az))            # yatay ileri yönü
+    wu = (-math.sin(az), math.cos(az))           # yatay yan yönü
+    rows = []
+    for s in (0.0, 0.16, 0.34, 0.52, 0.70, 0.86, 1.0):
+        h  = 2*(1-s)*s*p1[0] + s*s*p2[0]
+        v  = 2*(1-s)*s*p1[1] + s*s*p2[1]
+        dh = 2*(1-s)*p1[0] + 2*s*(p2[0] - p1[0])
+        dv = 2*(1-s)*p1[1] + 2*s*(p2[1] - p1[1])
+        tl = math.hypot(dh, dv) or 1.0
+        dh /= tl; dv /= tl
+        wdt = width * (1 - s**2.4) ** 0.5 * (0.62 + 0.38 * min(s / 0.18, 1.0))
+        wdt = max(wdt, 0.0007)
+        T  = (hu[0]*dh, hu[1]*dh, dv)            # bıçak teğeti
+        Wd = (wu[0], wu[1], 0.0)                 # enine yön
+        N  = cross3(Wd, T)
+        nl = math.sqrt(sum(c*c for c in N)) or 1.0
+        N = mul3(N, 1.0 / nl)
+        if N[2] < 0:
+            N = mul3(N, -1.0)
+        psi = math.radians(twist_deg) * s        # uçlara doğru hafif burgu
+        W2 = add3(mul3(Wd, math.cos(psi)), mul3(N, math.sin(psi)))
+        N2 = add3(mul3(Wd, -math.sin(psi)), mul3(N, math.cos(psi)))
+        C = (base[0] + hu[0]*h, base[1] + hu[1]*h, base[2] + v)
+        left  = sub3(sub3(C, mul3(W2, wdt/2)), mul3(N2, 0.05*wdt))
+        cen   = add3(C, mul3(N2, 0.17*wdt))      # hafif orta damar sırtı
+        right = add3(add3(C, mul3(W2, wdt/2)), mul3(N2, -0.05*wdt))
+        rows.append((left, cen, right))
+    return rows
+
+def sheet_str(rows):
+    inner = ",\n          ".join("[" + ", ".join(pt(p) for p in row) + "]" for row in rows)
+    return "sheet([" + inner + "], t=0.0012)"
+
+# ------------------------------------------------------------------ malzemeler
+MAT = {
+    "stem":      'mat("wheat_stem", color=(0.82, 0.67, 0.33), metallic=0.0, roughness=0.85)',
+    "leaf":      'mat("wheat_leaf", color=(0.52, 0.62, 0.26), metallic=0.0, roughness=0.80)',
+    "leaf_flag": 'mat("wheat_leaf_flag", color=(0.47, 0.60, 0.24), metallic=0.0, roughness=0.78)',
+    "leaf_dry":  'mat("wheat_leaf_dry", color=(0.80, 0.65, 0.32), metallic=0.0, roughness=0.90)',
+    "grain":     'mat("wheat_grain", color=(0.93, 0.73, 0.34), metallic=0.05, roughness=0.68)',
+    "awn":       'mat("wheat_awn", color=(0.95, 0.86, 0.58), metallic=0.0, roughness=0.90)',
+}
+INTERMEDIATES = ["grain", "gr2", "gr3", "spike_g",
+                 "awn_a", "awn_b", "awn_c", "awnLa", "awnLb", "awnLc"]
+
+def awn_def(name, length, tilt_y, tilt_x, base):
+    """Yerel kılçık: koni, tabanı `base` noktasında, +Z'den tilt_y/tolt_x kadar yatık."""
+    s = (f"{name} = cone({f5(0.0013)}, {f5(0.00025)}, {f4(length)}, segs=6)"
+         f" | move(0, 0, {f4(length/2)})")
+    if tilt_x:
+        s += f" | rot({f4(tilt_x)}, 0, 0)"
+    s += (f" | rot(0, {f4(tilt_y)}, 0)"
+          f" | move({f4(base[0])}, {f4(base[1])}, {f4(base[2])})")
+    return s
+
+def emit_single(L):
+    """Tek sapı tanımlar; (parça_adı, malzeme_anahtarı) listesini döndürür."""
+    parts = []
+    def part(name, expr, matkey):
+        L.append(f"{name} = {expr}\n  | smooth(35) | {MAT[matkey]}")
+        parts.append((name, matkey))
+
+    # ---- sap + rachis: boğumlu, hafif kıvrık loft
+    prof = []
+    for (z, cx, r) in STATIONS:
+        pts = ", ".join(
+            f"({f4(cx + r*math.cos(2*math.pi*i/SEG))}, {f4(r*math.sin(2*math.pi*i/SEG))})"
+            for i in range(SEG))
+        prof.append(f"({f4(z)}, [{pts}])")
+    part("stem", "loft([\n    " + ",\n    ".join(prof) + "\n  ])", "stem")
+
+    # ---- yapraklar (en alttaki kuruyup sarkmış; üsttekiler yeşil başak yaprağı)
+    leaves = [
+        # ad           z      az   genişlik  p1              p2              burgu malzeme
+        ("leaf_low",  0.210,  30, 0.021, (0.16, 0.10), (0.34, -0.06),  35, "leaf_dry"),
+        ("leaf_l2",   0.420, 140, 0.020, (0.15, 0.13), (0.31,  0.03), -30, "leaf"),
+        ("leaf_mid",  0.615, 250, 0.019, (0.14, 0.12), (0.28,  0.04),  25, "leaf"),
+        ("leaf_flag", 0.835, 178, 0.017, (0.10, 0.14), (0.23, 0.10),  18, "leaf_flag"),
+    ]
+    for (nm, zn, az, w, p1, p2, tw, mk) in leaves:
+        part(nm, sheet_str(leaf_grid(zn, az, w, p1, p2, tw)), mk)
+
+    # ---- başakçık ara parçaları: tane (revolve) x3 birleşimi + kılçıklar (cone)
+    L.append("grain = revolve([(0, 0), (0.0030, 0.0014), (0.0046, 0.0060), (0.0052, 0.0110), "
+             "(0.0047, 0.0160), (0.0032, 0.0200), (0.0015, 0.0225), (0, 0.0240)], segs=10)")
+    L.append("gr2 = grain | rot(0, 26, 0) | move(0.0038, 0, 0.0100)")
+    L.append("gr3 = grain | rot(0, 40, 0) | move(0.0090, 0, 0.0190)")
+    L.append("spike_g = grain | add(gr2) | add(gr3)")
+    # kılçıklar: başakçık ekseninden küçük sapmalarla (asıl yönü zincirdeki rotY verir)
+    L.append(awn_def("awn_a", 0.080, 10, 0,   (0.0215, 0.0000, 0.0335)))
+    L.append(awn_def("awn_b", 0.072, -4, 10,  (0.0225, 0.0015, 0.0345)))
+    L.append(awn_def("awn_c", 0.066, -12, -8, (0.0200, -0.0015, 0.0315)))
+    L.append(awn_def("awnLa", 0.115, 10, 0,   (0.0215, 0.0000, 0.0335)))
+    L.append(awn_def("awnLb", 0.105, -4, 10,  (0.0225, 0.0015, 0.0345)))
+    L.append(awn_def("awnLc", 0.098, -12, -8, (0.0200, -0.0015, 0.0315)))
+
+    # ---- başakçıkların rachis boyunca iki sıra dönüşümlü dizilimi
+    # taneler rachis'e ~36-26° ile açılır; kılçıklar daha dik (~22-14°) yükselir
+    N = 17
+    for k in range(N):
+        z = 0.905 + k * 0.0085
+        ax, tau = x_at(z), tau_at(z)
+        frac = k / (N - 1)
+        s = 1.12 - 0.18 * frac                    # üstte küçülür
+        ag = 36 - 10 * frac                       # tane (başakçık) açısı
+        aa = 22 - 8 * frac                        # kılçık açısı (daha dik)
+        rx = ((k * 37) % 5 - 2) * 3.0             # hafif doğal düzensizlik
+        idx = f"{k+1:02d}"
+        mir = "mirror(x) | " if k % 2 else ""     # B sırası aynalı (-X)
+        sgn = -1 if k % 2 else 1
+        chain_g = (f"{mir}scale({f4(s)}, {f4(s)}, {f4(s)}) | rot({f4(rx)}, 0, 0)"
+                   f" | rot(0, {f4(tau + sgn*ag)}, 0) | move({f4(ax)}, 0, {f4(z)})")
+        chain_a = (f"{mir}scale({f4(s)}, {f4(s)}, {f4(s)}) | rot({f4(rx)}, 0, 0)"
+                   f" | rot(0, {f4(tau + sgn*aa)}, 0) | move({f4(ax)}, 0, {f4(z)})")
+        L.append(f"spike_g{idx} = spike_g | {chain_g} | smooth(35) | {MAT['grain']}")
+        parts.append((f"spike_g{idx}", "grain"))
+        for suf, src2 in (("a", "awn_a"), ("b", "awn_b"), ("c", "awn_c")):
+            L.append(f"awn{idx}{suf} = {src2} | {chain_a} | {MAT['awn']}")
+            parts.append((f"awn{idx}{suf}", "awn"))
+
+    # ---- uç başakçığı + uzun sakal kılçıkları (rachis'e yakın, dik demet)
+    zt, axt, taut = 1.049, x_at(1.049), tau_at(1.049)
+    L.append(f"term_gA = spike_g | scale(0.98, 0.98, 0.98) | rot(0, {f4(taut+10)}, 0) "
+             f"| move({f4(axt)}, 0, {f4(zt)}) | smooth(35) | {MAT['grain']}")
+    L.append(f"term_gB = spike_g | mirror(x) | scale(0.98, 0.98, 0.98) | rot(0, {f4(taut-10)}, 0) "
+             f"| move({f4(axt)}, 0, {f4(zt)}) | smooth(35) | {MAT['grain']}")
+    parts += [("term_gA", "grain"), ("term_gB", "grain")]
+    for nm, src2, mir2, drot in (("awnTa", "awnLa", False, 6), ("awnTb", "awnLa", True, -6),
+                                 ("awnTc", "awnLc", False, 2), ("awnTd", "awnLb", False, 4),
+                                 ("awnTe", "awnLb", True, -4)):
+        m = " | mirror(x)" if mir2 else ""
+        L.append(f"{nm} = {src2}{m} | rot(0, {f4(taut+drot)}, 0) | move({f4(axt)}, 0, {f4(zt)}) | {MAT['awn']}")
+        parts.append((nm, "awn"))
+    return parts
+
+HEADER = """# Yetişkin buğday (Triticum aestivum) — Sculta-Pipe, Z-up, metre
+# Olgun başak: boğumlu sap (loft), kemerli yapraklar (sheet), iki sıralı
+# başakçıklar (revolve taneler) ve uzun kılçıklar (cone). Boy ~1.07 m.
+# Bu dosya wheat-gen.py ile üretildi; elle düzenlemek yerine üreteci güncelleyin.
+
+"""
+
+def build(clump=False):
+    L = [HEADER]
+    parts = emit_single(L)
+    if clump:
+        L.append("\n# --- aynı sapın 4 arkadaşı: daha yatık / farklı boy ve konumda kopyalar")
+        stalks = [  # (kopya_no, (x,y), yatma°, azimuth°, ölçek)
+            (2, (0.038, 0.012), 7, 35, 0.94),
+            (3, (-0.030, 0.024), 9, 145, 1.03),
+            (4, (-0.014, -0.036), 6, 255, 0.90),
+            (5, (0.024, -0.028), 11, 318, 0.97),
+        ]
+        for (n, (px, py), tilt, az, sc) in stalks:
+            for (nm, mk) in parts:
+                L.append(f"{nm}_c{n} = {nm} | scale({f4(sc)}, {f4(sc)}, {f4(sc)})"
+                         f" | rot(0, {f4(tilt)}, 0) | rot(0, 0, {f4(az)})"
+                         f" | move({f4(px)}, {f4(py)}, 0) | {MAT[mk]}")
+    for nm in INTERMEDIATES:
+        L.append(f'del("{nm}")')
+    return "\n".join(L) + "\n"
+
+if __name__ == "__main__":
+    for fname, clump in (("wheat.sculta", False), ("wheat-clump.sculta", True)):
+        text = build(clump)
+        path = os.path.join(HERE, fname)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        print(f"{fname}: {len(text.splitlines())} satır yazıldı -> {path}")

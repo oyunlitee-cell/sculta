@@ -44,6 +44,12 @@ npx sculta-3d eval --strict --scene --out collector.glb --render preview-collect
 - `models/combine.sculta` — biçerdöver: gövde, buğday tankı, kabin camı, tabla,
   makara, boşaltma burgusu, tekerlekler, farlar…
 - `models/collector.sculta` — traktör + balya römorku (toplama kolu ve makarasıyla).
+- `models/wheat.sculta` — yetişkin buğday sapı (tek örnek, ~1.07 m): boğumlu sap
+  (`loft`), kemerli yapraklar (`sheet`), iki sıralı başakçıklar (`revolve` taneleri)
+  ve uzun kılçıklar (`cone`). `models/wheat-clump.sculta` aynı sapın 5'li demeti.
+  İkisi de `models/wheat-gen.py` ile üretilir (`python3 wheat-gen.py`).
+  Önizlemeler: `preview-wheat-front.png`, `preview-wheat-iso.png`,
+  `preview-wheat-clump-iso.png`.
 
 ## Teknik notlar
 
