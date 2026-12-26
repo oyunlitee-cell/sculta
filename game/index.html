@@ -493,6 +493,83 @@ function loadWheatDecoration(){
 }
 loadWheatDecoration();
 
+/* 3D tarla buğdayı — biçilebilir tarlaya instanced saplar (karo başına 1 sap) */
+let fieldWheat = null;
+function loadFieldWheat(){
+  new GLTFLoader().load('models/wheat-game.glb', (gltf)=>{
+    try {
+      const byMat = new Map();
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse(o=>{
+        if(!o.isMesh) return;
+        let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        for(const a of ['uv','uv1','color','tangent']) if(geo.attributes[a]) geo.deleteAttribute(a);
+        geo.applyMatrix4(o.matrixWorld);
+        const key = o.material.uuid;
+        if(!byMat.has(key)) byMat.set(key, { mat:o.material, geoms:[] });
+        byMat.get(key).geoms.push(geo);
+      });
+      const merged = [];
+      for(const { mat, geoms } of byMat.values()){
+        const g = mergeGeometries(geoms, false);
+        if(g) merged.push({ g, mat });
+      }
+      if(!merged.length) return;
+      const coarse = innerWidth < 700 || /Mobi|Android/i.test(navigator.userAgent);
+      const recs = [], byTile = new Map();
+      for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++){
+        if(coarse && ((c+r)%2===1)) continue;
+        const rec = {
+          x: -WORLD_W/2 + (c+0.5)*TILE + (Math.random()-0.5)*1.8,
+          z: -WORLD_D/2 + (r+0.5)*TILE + (Math.random()-0.5)*1.8,
+          rot: Math.random()*Math.PI*2,
+          tilt: (Math.random()-0.5)*0.07,
+          sc: 0.9 + Math.random()*0.25,
+          sy: 0.92 + Math.random()*0.18,
+        };
+        byTile.set(tileIdx(c,r), recs.length);
+        recs.push(rec);
+      }
+      const meshes = merged.map(({ g, mat })=>{
+        const im = new THREE.InstancedMesh(g, mat, recs.length);
+        im.frustumCulled = false;
+        scene.add(im);
+        return im;
+      });
+      const dummy = new THREE.Object3D();
+      const zeroM = new THREE.Matrix4().makeScale(0,0,0);
+      const applyRec = (i, hide)=>{
+        if(hide){ for(const im of meshes) im.setMatrixAt(i, zeroM); return; }
+        const rec = recs[i];
+        dummy.position.set(rec.x, 0, rec.z);
+        dummy.rotation.set(rec.tilt, rec.rot, rec.tilt*0.7);
+        dummy.scale.set(rec.sc, rec.sc*rec.sy, rec.sc);
+        dummy.updateMatrix();
+        for(const im of meshes) im.setMatrixAt(i, dummy.matrix);
+      };
+      const markDirty = ()=>{ for(const im of meshes) im.instanceMatrix.needsUpdate = true; };
+      recs.forEach((_,i)=>applyRec(i, false));
+      markDirty();
+      fieldWheat = { meshes, byTile, recs, applyRec, markDirty };
+      for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++)
+        if(tiles[tileIdx(c,r)]!==1) hideFieldWheatAt(c, r);
+    } catch(e){ console.warn('Tarla bugdayi yuklenemedi:', e); }
+  }, undefined, (e)=>console.warn('Tarla bugdayi yuklenemedi:', e));
+}
+function hideFieldWheatAt(c, r){
+  if(!fieldWheat) return;
+  const i = fieldWheat.byTile.get(tileIdx(c,r));
+  if(i===undefined) return;
+  fieldWheat.applyRec(i, true);
+  fieldWheat.markDirty();
+}
+function restoreFieldWheat(){
+  if(!fieldWheat) return;
+  fieldWheat.recs.forEach((_,i)=>fieldWheat.applyRec(i, false));
+  fieldWheat.markDirty();
+}
+loadFieldWheat();
+
 /* ================================================================
    SES (WebAudio — başlat butonuyla açılır)
    ================================================================ */
@@ -586,6 +663,7 @@ function cutAt(x,z){
   if(c<FIELD.c0||c>FIELD.c1||r<FIELD.r0||r>FIELD.r1) return false;
   if(tiles[tileIdx(c,r)]!==1) return false;
   tiles[tileIdx(c,r)] = 2;
+  hideFieldWheatAt(c, r);
   drawTile(c,r); groundTex.needsUpdate = true;
   state.wheatLeft--; state.tank = Math.min(TANK_CAP, state.tank+YIELD);
   state.sinceBale++;
@@ -740,6 +818,7 @@ function resetGame(){
   for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++)
     tiles[tileIdx(c,r)] = 1;
   drawGroundAll(); groundTex.needsUpdate = true;
+  restoreFieldWheat();
   state.tank=0; state.grainSold=0; state.money=0;
   state.baleLoad=0; state.balesSold=0; state.sinceBale=0; state.won=false;
   state.wheatLeft = (FIELD.c1-FIELD.c0+1)*(FIELD.r1-FIELD.r0+1);

@@ -118,9 +118,9 @@ MAT = {
 INTERMEDIATES = ["grain", "gr2", "gr3", "gr4", "spike_g",
                  "awn_a", "awn_b", "awn_c", "awnLa", "awnLb", "awnLc"]
 
-def awn_def(name, length, tilt_y, tilt_x, base):
+def awn_def(name, length, tilt_y, tilt_x, base, r0=0.0016, r1=0.0003, segs=6):
     """Yerel kılçık: koni, tabanı `base` noktasında, +Z'den tilt_y/tolt_x kadar yatık."""
-    s = (f"{name} = cone({f5(0.0016)}, {f5(0.0003)}, {f4(length)}, segs=6)"
+    s = (f"{name} = cone({f5(r0)}, {f5(r1)}, {f4(length)}, segs={segs})"
          f" | move(0, 0, {f4(length/2)})")
     if tilt_x:
         s += f" | rot({f4(tilt_x)}, 0, 0)"
@@ -128,7 +128,23 @@ def awn_def(name, length, tilt_y, tilt_x, base):
           f" | move({f4(base[0])}, {f4(base[1])}, {f4(base[2])})")
     return s
 
-def emit_single(L):
+# Parametre kümeleri: HERO = tam detaylı v2; GAME = oyundaki tarla için hafif varyant
+HERO = dict(stem_seg=16, grain_segs=10, ngrains=4, N=19, spacing=0.0080,
+            s_hi=1.05, s_lo=0.90, ag0=38, ag1=28, aa0=18, aa1=11, zt=1.056, term_s=0.92,
+            awn_r0=0.0016, awn_r1=0.0003, awn_segs=6,
+            awns={'a': (0.068, 9, 0, (0.0305, 0.0000, 0.0425)),
+                  'b': (0.060, -3, 9, (0.0315, 0.0018, 0.0435)),
+                  'c': (0.054, -11, -7, (0.0290, -0.0018, 0.0405))},
+            awns_long={'a': 0.098, 'b': 0.090, 'c': 0.084})
+GAME = dict(stem_seg=10, grain_segs=7, ngrains=3, N=15, spacing=0.0098,
+            s_hi=1.12, s_lo=0.95, ag0=38, ag1=28, aa0=18, aa1=11, zt=1.052, term_s=0.95,
+            awn_r0=0.0019, awn_r1=0.0004, awn_segs=5,
+            awns={'a': (0.070, 9, 0, (0.0230, 0.0000, 0.0385)),
+                  'b': (0.062, -3, 9, (0.0240, 0.0018, 0.0395)),
+                  'c': (0.056, -11, -7, (0.0220, -0.0018, 0.0370))},
+            awns_long={'a': 0.100, 'b': 0.092, 'c': 0.086})
+
+def emit_single(L, P):
     """Tek sapı tanımlar; (parça_adı, malzeme_anahtarı) listesini döndürür."""
     parts = []
     def part(name, expr, matkey):
@@ -136,11 +152,12 @@ def emit_single(L):
         parts.append((name, matkey))
 
     # ---- sap + rachis: boğumlu, hafif kıvrık loft
+    seg = P['stem_seg']
     prof = []
     for (z, cx, r) in STATIONS:
         pts = ", ".join(
-            f"({f4(cx + r*math.cos(2*math.pi*i/SEG))}, {f4(r*math.sin(2*math.pi*i/SEG))})"
-            for i in range(SEG))
+            f"({f4(cx + r*math.cos(2*math.pi*i/seg))}, {f4(r*math.sin(2*math.pi*i/seg))})"
+            for i in range(seg))
         prof.append(f"({f4(z)}, [{pts}])")
     part("stem", "loft([\n    " + ",\n    ".join(prof) + "\n  ])", "stem")
 
@@ -156,30 +173,32 @@ def emit_single(L):
         part(nm, sheet_str(leaf_grid(zn, az, w, p1, p2, tw)), mk)
 
     # ---- başakçık ara parçaları: tane (revolve) x3 birleşimi + kılçıklar (cone)
-    L.append("grain = revolve([(0, 0), (0.0034, 0.0016), (0.0052, 0.0070), (0.0058, 0.0125), "
-             "(0.0052, 0.0180), (0.0036, 0.0225), (0.0017, 0.0255), (0, 0.0270)], segs=10)")
-    L.append("gr2 = grain | rot(0, 24, 0) | move(0.0042, 0, 0.0110)")
-    L.append("gr3 = grain | rot(0, 38, 0) | move(0.0098, 0, 0.0210)")
-    L.append("gr4 = grain | rot(0, 48, 0) | move(0.0150, 0, 0.0290)")
-    L.append("spike_g = grain | add(gr2) | add(gr3) | add(gr4)")
+    L.append(f"grain = revolve([(0, 0), (0.0034, 0.0016), (0.0052, 0.0070), (0.0058, 0.0125), "
+             f"(0.0052, 0.0180), (0.0036, 0.0225), (0.0017, 0.0255), (0, 0.0270)], segs={P['grain_segs']})")
+    gsrc = ["grain"]
+    if P['ngrains'] >= 2:
+        L.append("gr2 = grain | rot(0, 24, 0) | move(0.0042, 0, 0.0110)"); gsrc.append("gr2")
+    if P['ngrains'] >= 3:
+        L.append("gr3 = grain | rot(0, 38, 0) | move(0.0098, 0, 0.0210)"); gsrc.append("gr3")
+    if P['ngrains'] >= 4:
+        L.append("gr4 = grain | rot(0, 48, 0) | move(0.0150, 0, 0.0290)"); gsrc.append("gr4")
+    L.append("spike_g = grain" + "".join(f" | add({g})" for g in gsrc[1:]))
     # kılçıklar: başakçık ekseninden küçük sapmalarla (asıl yönü zincirdeki rotY verir)
-    L.append(awn_def("awn_a", 0.068, 9, 0,    (0.0305, 0.0000, 0.0425)))
-    L.append(awn_def("awn_b", 0.060, -3, 9,   (0.0315, 0.0018, 0.0435)))
-    L.append(awn_def("awn_c", 0.054, -11, -7, (0.0290, -0.0018, 0.0405)))
-    L.append(awn_def("awnLa", 0.098, 9, 0,    (0.0305, 0.0000, 0.0425)))
-    L.append(awn_def("awnLb", 0.090, -3, 9,   (0.0315, 0.0018, 0.0435)))
-    L.append(awn_def("awnLc", 0.084, -11, -7, (0.0290, -0.0018, 0.0405)))
+    for suf in ("a", "b", "c"):
+        ln, ty, tx, base = P['awns'][suf]
+        L.append(awn_def("awn_" + suf, ln, ty, tx, base, P['awn_r0'], P['awn_r1'], P['awn_segs']))
+        L.append(awn_def("awnL" + suf, P['awns_long'][suf], ty, tx, base, P['awn_r0'], P['awn_r1'], P['awn_segs']))
 
     # ---- başakçıkların rachis boyunca iki sıra dönüşümlü dizilimi
     # taneler rachis'e ~36-26° ile açılır; kılçıklar daha dik (~22-14°) yükselir
-    N = 19
+    N = P['N']
     for k in range(N):
-        z = 0.905 + k * 0.0080
+        z = 0.905 + k * P['spacing']
         ax, tau = x_at(z), tau_at(z)
         frac = k / (N - 1)
-        s = 1.05 - 0.15 * frac                    # üstte küçülür
-        ag = 38 - 10 * frac                       # tane (başakçık) açısı
-        aa = 18 - 7 * frac                        # kılçık açısı (daha dik)
+        s = P['s_hi'] + (P['s_lo'] - P['s_hi']) * frac                    # üstte küçülür
+        ag = P['ag0'] + (P['ag1'] - P['ag0']) * frac                       # tane (başakçık) açısı
+        aa = P['aa0'] + (P['aa1'] - P['aa0']) * frac                        # kılçık açısı (daha dik)
         rx = ((k * 37) % 5 - 2) * 3.0             # hafif doğal düzensizlik
         idx = f"{k+1:02d}"
         mir = "mirror(x) | " if k % 2 else ""     # B sırası aynalı (-X)
@@ -195,8 +214,8 @@ def emit_single(L):
             parts.append((f"awn{idx}{suf}", "awn"))
 
     # ---- uç başakçığı + uzun sakal kılçıkları (rachis'e yakın, dik demet)
-    zt, axt, taut = 1.056, x_at(1.056), tau_at(1.056)
-    L.append(f"term_gA = spike_g | scale(0.92, 0.92, 0.92) | rot(0, {f4(taut+10)}, 0) "
+    zt = P['zt']; axt, taut = x_at(zt), tau_at(zt)
+    L.append(f"term_gA = spike_g | scale({f4(P['term_s'])}, {f4(P['term_s'])}, {f4(P['term_s'])}) | rot(0, {f4(taut+10)}, 0) "
              f"| move({f4(axt)}, 0, {f4(zt)}) | smooth(35) | {MAT['grain']}")
     L.append(f"term_gB = spike_g | mirror(x) | scale(0.92, 0.92, 0.92) | rot(0, {f4(taut-10)}, 0) "
              f"| move({f4(axt)}, 0, {f4(zt)}) | smooth(35) | {MAT['grain']}")
@@ -216,9 +235,10 @@ HEADER = """# Yetişkin buğday (Triticum aestivum) — Sculta-Pipe, Z-up, metre
 
 """
 
-def build(clump=False):
+def build(clump=False, P=None):
+    P = P or HERO
     L = [HEADER]
-    parts = emit_single(L)
+    parts = emit_single(L, P)
     if clump:
         L.append("\n# --- aynı sapın 4 arkadaşı: daha yatık / farklı boy ve konumda kopyalar")
         stalks = [  # (kopya_no, (x,y), yatma°, azimuth°, ölçek)
@@ -232,13 +252,17 @@ def build(clump=False):
                 L.append(f"{nm}_c{n} = {nm} | scale({f4(sc)}, {f4(sc)}, {f4(sc)})"
                          f" | rot(0, {f4(tilt)}, 0) | rot(0, 0, {f4(az)})"
                          f" | move({f4(px)}, {f4(py)}, 0) | {MAT[mk]}")
-    for nm in INTERMEDIATES:
+    inter = ["grain", "spike_g", "awn_a", "awn_b", "awn_c", "awnLa", "awnLb", "awnLc"]
+    inter += [f"gr{i}" for i in range(2, P['ngrains'] + 1)]
+    for nm in inter:
         L.append(f'del("{nm}")')
     return "\n".join(L) + "\n"
 
 if __name__ == "__main__":
-    for fname, clump in (("wheat.sculta", False), ("wheat-clump.sculta", True)):
-        text = build(clump)
+    for fname, clump, P in (("wheat.sculta", False, HERO),
+                            ("wheat-clump.sculta", True, HERO),
+                            ("wheat-game.sculta", False, GAME)):
+        text = build(clump, P)
         path = os.path.join(HERE, fname)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
