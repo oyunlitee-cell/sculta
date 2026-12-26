@@ -86,8 +86,6 @@
     border:1px solid rgba(255,255,255,.35); background:rgba(20,38,22,.8); font-size:18px; cursor:pointer;
     backdrop-filter:blur(4px); line-height:1; }
   #uiToggle:hover { background:rgba(40,70,44,.92); }
-  #animInfo { position:absolute; right:14px; bottom:66px; z-index:41; background:rgba(20,38,22,.88); color:#ffe9a8;
-    font-size:11px; padding:4px 10px; border-radius:12px; opacity:0; transition:opacity .6s; pointer-events:auto; cursor:pointer; }
   body.clean-ui #hud, body.clean-ui #hint, body.clean-ui #controlsHelp,
   body.clean-ui #minimapWrap, body.clean-ui #toast { display:none !important; }
   #controlsHelp { position:absolute; left:12px; bottom:14px; z-index:10; font-size:10.5px; line-height:1.55; opacity:.82; }
@@ -99,7 +97,6 @@
 <div id="app"></div>
 
 <button id="uiToggle" title="Yazıları aç / kapat">👁️</button>
-<div id="animInfo"></div>
 <div id="hud">
   <div class="card">
     <div class="lbl">Aktif Araç</div>
@@ -206,6 +203,7 @@
 } }
 </script>
 
+<script>try{if(location.search.indexOf('v=anim2')<0)location.replace(location.pathname+'?v=anim2'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -2032,12 +2030,6 @@ function setupVehicleAnim(key, v, grp, model){
     for(const mm of ms) if(mm && !A.beaconMats.includes(mm)){ if(mm.emissive && mm.emissive.getHex && mm.emissive.getHex()===0) mm.emissive.setHex(0xff8c1a); A.beaconMats.push(mm); }
   }
   v.anim = A;
-  const dbg = document.getElementById('animInfo');
-  if(dbg){
-    dbg.textContent = `🎞 ${key}: tekerlek ${A.wheels.length} · makara ${A.reel?1:0} · burgu ${A.augers.length} · bıçak ${A.cutter?1:0}`;
-    dbg.style.opacity = '1';
-    dbg.onclick = ()=>{ dbg.style.opacity='0'; };
-  }
 }
 function animateVehicle(v, dt, t, steerIn){
   const A = v.anim; if(!A) return;
@@ -2075,8 +2067,6 @@ function animate(){
   animateVehicle(vehicles.combine, dt, t, steerIn);
   animateVehicle(vehicles.collector, dt, t, steerIn);
   animateVehicle(vehicles.jd, dt, t, steerIn);
-  { const av2 = vehicles[state.active], dbg = document.getElementById('animInfo');
-    if(dbg && av2.anim) dbg.textContent = `🎞 ${av2.key}: tekerlek ${av2.anim.wheels.length} · makara ${av2.anim.reel?1:0} · burgu ${av2.anim.augers.length} · açı ${av2.anim.reel ? (Math.round(av2.anim.reel.angle*57.3)%360) : '-'}°`; }
   if(state.wheatLeft===0) checkWin();
 
   /* toz */
