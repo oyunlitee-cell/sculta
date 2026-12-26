@@ -19,10 +19,10 @@
   #hud { position:absolute; top:0; left:0; right:0; padding:10px 12px; pointer-events:none;
          display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; z-index:10; }
   .card { background:rgba(20,38,22,.78); color:#f2f7e9; border:1px solid rgba(255,255,255,.25);
-          border-radius:12px; padding:7px 12px; font-size:13px; backdrop-filter:blur(4px);
+          border-radius:12px; padding:5px 10px; font-size:12px; backdrop-filter:blur(4px);
           box-shadow:0 2px 10px rgba(0,0,0,.25); pointer-events:auto; }
   .card .lbl { font-size:10px; letter-spacing:.8px; opacity:.75; text-transform:uppercase; }
-  .card .val { font-size:17px; font-weight:700; line-height:1.15; }
+  .card .val { font-size:15px; font-weight:700; line-height:1.15; }
   .bar { height:7px; border-radius:4px; background:rgba(255,255,255,.18); margin-top:4px; overflow:hidden; width:130px; }
   .bar > div { height:100%; border-radius:4px; transition:width .15s; }
   #vehicleName { color:#ffd76a; }
@@ -33,12 +33,12 @@
   #switchBtn:hover { background:#f5b53a; }
 
   #hint { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:10;
-    background:rgba(20,38,22,.85); color:#ffe9a8; padding:8px 18px; border-radius:20px; font-size:14px;
+    background:rgba(20,38,22,.85); color:#ffe9a8; padding:5px 12px; border-radius:20px; font-size:11.5px;
     border:1px solid rgba(255,233,168,.4); pointer-events:none; white-space:nowrap; max-width:94vw;
     overflow:hidden; text-overflow:ellipsis; }
 
   #toast { position:absolute; top:78px; left:50%; transform:translateX(-50%); z-index:11;
-    background:rgba(255,209,26,.95); color:#3a2c00; padding:9px 22px; border-radius:24px; font-size:15px;
+    background:rgba(255,209,26,.95); color:#3a2c00; padding:7px 16px; border-radius:24px; font-size:13px;
     font-weight:700; opacity:0; transition:opacity .3s; pointer-events:none; box-shadow:0 4px 16px rgba(0,0,0,.3);
     white-space:nowrap; }
 
@@ -65,8 +65,8 @@
     width:92vw; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.45); border:3px solid #8a6d2f; }
   .panel h1 { font-size:30px; color:#4a3510; margin-bottom:4px; }
   .panel h2 { font-size:15px; color:#7a5c22; font-weight:600; margin-bottom:14px; }
-  .panel p { font-size:14px; color:#4a4030; line-height:1.5; margin-bottom:8px; }
-  .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; text-align:left; font-size:13.5px;
+  .panel p { font-size:12.5px; color:#4a4030; line-height:1.5; margin-bottom:8px; }
+  .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; text-align:left; font-size:12px;
     margin:12px auto 16px; max-width:380px; color:#4a4030; }
   .keys b { background:#fff; border:1px solid #c9b183; border-bottom-width:3px; border-radius:6px;
     padding:1px 8px; font-family:monospace; color:#3a2c08; text-align:center; white-space:nowrap; }
@@ -79,10 +79,10 @@
   @keyframes sp { to { transform:rotate(360deg); } }
   .hidden { display:none !important; }
   #farmCard .val{font-size:13px}
-  #invVal{font-size:13.5px; line-height:1.55; margin:4px 0 2px; color:#ffe9b0; font-weight:700}
-  #orderVal{font-size:12px; line-height:1.5; margin:2px 0 6px; color:#bfe3ff}
-  #farmCard .hbtn{margin:2px 1px; padding:5px 7px; font-size:11.5px}
-  #controlsHelp { position:absolute; left:12px; bottom:14px; z-index:10; font-size:11.5px; line-height:1.7; }
+  #invVal{font-size:11.5px; line-height:1.4; margin:4px 0 2px; color:#ffe9b0; font-weight:700}
+  #orderVal{font-size:11px; line-height:1.5; margin:2px 0 6px; color:#bfe3ff}
+  #farmCard .hbtn{margin:2px 1px; padding:4px 6px; font-size:10.5px}
+  #controlsHelp { position:absolute; left:12px; bottom:14px; z-index:10; font-size:10.5px; line-height:1.55; opacity:.82; }
   kbd { background:rgba(255,255,255,.9); border-radius:4px; padding:0 5px; font-family:monospace; color:#222; }
   @media (max-width:640px){ #controlsHelp{display:none} #minimapWrap{transform:scale(.75); transform-origin:top right;} }
 </style>
@@ -147,9 +147,8 @@
 </div>
 
 <div id="controlsHelp" class="card">
-  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Ok tuşları — Sür<br>
-  <kbd>Shift</kbd> — Hızlı git &nbsp; <kbd>Tab</kbd> — Araç değiştir<br>
-  <kbd>+</kbd>/<kbd>−</kbd> veya tekerlek — Kamera yakınlaştır
+  <kbd>W A S D</kbd> Sür · <kbd>Tab</kbd> Araç · <kbd>E</kbd> Etkileşim<br>
+  <kbd>Shift</kbd> Hızlı · <kbd>+/-</kbd> Yakınlaştır
 </div>
 
 <div id="dpad">
@@ -472,7 +471,7 @@ function addXP(n){
   }
 }
 function grainCost(t){
-  if(state.tank < t){ toast(`🌾 Tahıl yetersiz! Gerekli ${t} t, tankta ${state.tank.toFixed(2)} t var. Önce biçerdöverle buğday biç.`); return false; }
+  if(state.tank < t){ toast(`🌾 Tahıl yetersiz (${state.tank.toFixed(2)}/${t} t) — önce buğday biç`); return false; }
   state.tank -= t; return true;
 }
 function makeBread(){ if(!grainCost(0.25)) return; inv.bread++; addXP(2); toast('🍞 Ekmek pişirildi! Fırından çıktı, depoda siparişte kullan.'); updateFarmHUD(true); }
@@ -1220,16 +1219,16 @@ function updateHUD(){
   $('progBar').style.width = pct+'%';
   const cv = vehicles[state.active];
   let hint;
-  if(!state.started) hint='🚜 Başlamak için "Hasada Başla!" butonuna bas.';
-  else if(state.won) hint='🏆 Hasat tamamlandı! Tekrar oynamak için butonu kullan.';
-  else if(cv.fuel<=0) hint='⛽ Yakıt bitti! DEPO bölgesine (batı) git, dolum otomatik yapılır.';
-  else if(cv.fuel<20) hint='⚠️ Yakıt azalıyor! DEPO\'ya uğrayıp dolum yap.';
-  else if(state.active==='combine' && state.tank>=TANK_CAP) hint='🌾 Tank doldu! DEPO\'ya (batı, sarı bölge) gidip boşalt.';
-  else if(state.active==='combine' && state.bales.length>0) hint='🧱 Tarlada balyalar var! [Tab] ile traktöre geçip topla.';
-  else if(state.active==='collector' && state.baleLoad>=BALE_CAP) hint='🚚 Römork dolu! DEPO\'ya gidip balyaları sat.';
-  else if(state.active==='collector' && state.baleLoad>0) hint='🧱 Balyaları DEPO\'da satarak ₺ kazan!';
-  else if(state.active==='combine') hint='🌾 Tabla ile buğdayları biç — arkanda saman şeridi ve balyalar kalacak.';
-  else hint='🚚 Balyaların üstünden geçerek römorkuna topla.';
+  if(!state.started) hint='🚜 Başlamak için butona bas';
+  else if(state.won) hint='🏆 Hasat bitti!';
+  else if(cv.fuel<=0) hint='⛽ Yakıt bitti — DEPO’ya git';
+  else if(cv.fuel<20) hint='⚠️ Yakıt azaldı — DEPO’ya uğra';
+  else if(state.active==='combine' && state.tank>=TANK_CAP) hint='🌾 Tank doldu — DEPO’ya boşalt';
+  else if(state.active==='combine' && state.bales.length>0) hint='🧱 Balyalar var — [Tab] traktör';
+  else if(state.active==='collector' && state.baleLoad>=BALE_CAP) hint='🚚 DEPO’ya gidip sat';
+  else if(state.active==='collector' && state.baleLoad>0) hint='🧱 Balyaları DEPO’da sat';
+  else if(state.active==='combine') hint='🌾 Buğdayları biç';
+  else hint='🚚 Balyaların üstünden geç';
   $('hint').textContent = hint;
 }
 
@@ -1663,7 +1662,7 @@ function buildHayDayDecor(){
 function textSprite(text, scale){
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
   const x = c.getContext('2d');
-  x.fillStyle = 'rgba(74,52,26,0.82)';
+  x.fillStyle = 'rgba(74,52,26,0.55)';
   x.beginPath();
   if(x.roundRect) x.roundRect(10,22,492,84,42); else x.rect(10,22,492,84);
   x.fill(); x.strokeStyle = '#ffd76a'; x.lineWidth = 5; x.stroke();
@@ -1671,7 +1670,7 @@ function textSprite(text, scale){
   x.fillStyle = '#fff3d6'; x.fillText(text, 256, 66);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false }));
-  sp.scale.set(6.4*(scale||1), 1.6*(scale||1), 1);
+  sp.scale.set(4.4*(scale||1), 1.1*(scale||1), 1);
   return sp;
 }
 function badgeSprite(){
@@ -1683,7 +1682,7 @@ function badgeSprite(){
   x.fillStyle = '#7a3c00'; x.fillText('!', 80, 88);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false }));
-  sp.scale.set(1.15,1.15,1); sp.visible = false;
+  sp.scale.set(0.95,0.95,1); sp.visible = false;
   return sp;
 }
 function buildBarn(x,z){
@@ -1713,23 +1712,22 @@ function buildWell(x,z){
 }
 function buildFarmLabels(){
   const label = (txt,x,y,z,s)=>{ const sp = textSprite(txt,s); sp.position.set(x,y,z); scene.add(sp); };
-  label('🧺 Yem Değirmeni', -53, 9.4, -33, 1.15);
-  label('🍞 Fırın', -53, 8.8, -20, 1.05);
-  label('🐔 Tavuk Kümesi', -52, 5.2, -3, 1.05);
-  label('🐄 İnek Ahırı', -53, 5.2, 7, 1.05);
-  label('🐑 Koyun Ağılı', 52, 5.2, -16, 1.05);
+  label('🧺 Yem Değirmeni', -53, 9.4, -33, 0.85);
+  label('🍞 Fırın', -53, 8.8, -20, 0.75);
+  label('🐔 Tavuk Kümesi', -52, 5.2, -3, 0.75);
+  label('🐄 İnek Ahırı', -53, 5.2, 7, 0.75);
+  label('🐑 Koyun Ağılı', 52, 5.2, -16, 0.75);
   buildBarn(-53,-39.5);
-  label('🏚 Büyük Ahır', -53, 10.2, -39.5, 1.2);
+  label('🏚 Büyük Ahır', -53, 10.2, -39.5, 0.9);
   buildWell(-48.8,-24.5); buildPigPen(52,8); buildDog(-47,-33.5); buildSunflowers(); buildMountains(); buildPicnic(49.5,22.5); buildStand(47.5,18);
-  label('🐖 Domuz Ağılı', 52, 5.2, 8, 1.05);
+  label('🐖 Domuz Ağılı', 52, 5.2, 8, 0.75);
   for(const b of beds){
-    label(`${CROPS[b.cropKey].icon} ${CROPS[b.cropKey].name}`, b.x, 4.3, b.z, 0.6);
-    b.ind = badgeSprite(); b.ind.scale.set(1.35,1.35,1); scene.add(b.ind);
+    b.ind = badgeSprite(); b.ind.scale.set(1.05,1.05,1); scene.add(b.ind);
   }
-  for(const c of chickens){ if(!c.ind){ c.ind = badgeSprite(); c.ind.scale.set(0.85,0.85,1); scene.add(c.ind); } }
+  for(const c of chickens){ if(!c.ind){ c.ind = badgeSprite(); c.ind.scale.set(0.7,0.7,1); scene.add(c.ind); } }
   for(const c of cows){ if(!c.ind){ c.ind = badgeSprite(); scene.add(c.ind); } }
-  for(const s of sheeps){ if(!s.ind){ s.ind = badgeSprite(); s.ind.scale.set(0.95,0.95,1); scene.add(s.ind); } }
-  for(const p of pigs){ if(!p.ind){ p.ind = badgeSprite(); p.ind.scale.set(0.95,0.95,1); scene.add(p.ind); } }
+  for(const s of sheeps){ if(!s.ind){ s.ind = badgeSprite(); s.ind.scale.set(0.8,0.8,1); scene.add(s.ind); } }
+  for(const p of pigs){ if(!p.ind){ p.ind = badgeSprite(); p.ind.scale.set(0.8,0.8,1); scene.add(p.ind); } }
 }
 
 
@@ -1874,7 +1872,7 @@ function buildFarm(){
   buildHayDayDecor(); buildFarmLabels(); farmBuilt = true;
   newOrder(true);
   const h = document.getElementById('controlsHelp');
-  if(h) h.innerHTML += '<br>🏡 <b>[E]</b> bina / yatak / hayvan etkileşimi · 🍞 fırın · 🧺 yem değirmeni · 🐔🥛🧶 ürünler · 📋 siparişler soldaki kartta';
+  if(h) h.innerHTML += '<br>🏡 binalar batıda, yataklar kuzeyde';
   updateFarmHUD(true);
 }
 
@@ -1936,7 +1934,7 @@ function interactNearest(){
   let best = null, bd = 1e9;
   for(const p of INTERACT){ const d = Math.hypot(v.x-p.x, v.z-p.z); if(d<=p.r && d<bd){ bd=d; best=p; } }
   if(best) best.act();
-  else toast('🏡 Etkileşim için bir binanın, ağılın veya bahçe yatağının yanına git (binalar batıda, yataklar kuzeyde).');
+  else toast('🏡 Binalar batıda, yataklar kuzeyde');
 }
 
 function animate(){
