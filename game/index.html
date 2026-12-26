@@ -226,7 +226,7 @@ const PX = 14; // canvas tuvali: birim başına piksel
 const state = {
   started:false, won:false, active:'combine',
   tank:0, grainSold:0, money:0,
-  baleLoad:0, balesSold:0, bales: [],          // {sprite,x,z}
+  baleLoad:0, balesSold:0, bales: [],          // {obj,x,z}
   wheatLeft:0, wheatTotal:0, sinceBale:0,
   harvestSoundT:0,
 };
@@ -337,15 +337,50 @@ const barnTex = makeTex(640,480,(c)=>{
   c.fillStyle='#fdf6da'; c.fillRect(205,215,70,55); c.strokeRect(205,215,70,55);
   c.fillStyle='#8a6d3b'; c.font='bold 30px sans-serif'; c.textAlign='center'; c.fillText('DEPO',240,275);
 });
-const baleTex = makeTex(200,200,(c)=>{
-  c.fillStyle='#dcb85c'; c.beginPath(); c.arc(100,100,88,0,7); c.fill();
-  c.strokeStyle='#b08a35'; c.lineWidth=5;
-  for(let r=20;r<88;r+=17){ c.beginPath(); c.arc(100,100,r,0,7); c.stroke(); }
-  c.strokeStyle='rgba(120,86,30,.7)'; c.lineWidth=3;
-  for(let r=28;r<88;r+=17){ c.beginPath(); c.arc(100,100,r,0.6,2.4); c.stroke(); }
-  c.fillStyle='#a87f2e'; c.beginPath(); c.arc(100,100,10,0,7); c.fill();
-  c.fillStyle='rgba(0,0,0,.16)'; c.beginPath(); c.ellipse(100,182,84,13,0,0,7); c.fill();
+const baleSideTex = makeTex(256,256,(c)=>{
+  let s=987654321; const rnd=()=>{ s=(s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; };
+  const grd=c.createLinearGradient(0,0,0,256);
+  grd.addColorStop(0,'#e6c873'); grd.addColorStop(0.5,'#dbb85e'); grd.addColorStop(1,'#c9a24a');
+  c.fillStyle=grd; c.fillRect(0,0,256,256);
+  const cols=['#b98c34','#8f6a28','#eed28c','#dcb155','#caa144','#a87f2e'];
+  for(let i=0;i<650;i++){
+    const y=rnd()*256, x=rnd()*256, len=12+rnd()*34;
+    c.strokeStyle=cols[(rnd()*6)|0]; c.globalAlpha=0.35+rnd()*0.5; c.lineWidth=0.7+rnd()*1.3;
+    c.beginPath(); c.moveTo(x,y); c.lineTo(x+len, y+(rnd()-0.5)*3); c.stroke();
+  }
+  c.globalAlpha=0.10; c.fillStyle='#8a6420';
+  for(let i=0;i<26;i++){ c.beginPath(); c.ellipse(rnd()*256, rnd()*256, 10+rnd()*22, 4+rnd()*7, 0, 0, 7); c.fill(); }
+  c.globalAlpha=1; c.strokeStyle='rgba(120,86,30,.55)'; c.lineWidth=7; c.strokeRect(3,3,250,250);
 });
+const baleEndTex = makeTex(256,256,(c)=>{
+  let s=192837465; const rnd=()=>{ s=(s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; };
+  c.fillStyle='#dcb85c'; c.fillRect(0,0,256,256);
+  let y=0, band=0;
+  while(y<256){ const h=7+rnd()*10; c.fillStyle=(band++%2)?'rgba(170,128,48,.38)':'rgba(240,210,130,.38)'; c.fillRect(0,y,256,h); y+=h; }
+  const cols=['#b98c34','#8f6a28','#eed28c','#caa144'];
+  for(let i=0;i<500;i++){
+    const yy=rnd()*256, x=rnd()*256, len=8+rnd()*26;
+    c.strokeStyle=cols[(rnd()*4)|0]; c.globalAlpha=0.3+rnd()*0.5; c.lineWidth=0.7+rnd()*1.2;
+    c.beginPath(); c.moveTo(x,yy); c.lineTo(x+len, yy+(rnd()-0.5)*2); c.stroke();
+  }
+  c.globalAlpha=1; c.strokeStyle='rgba(120,86,30,.6)'; c.lineWidth=10; c.strokeRect(5,5,246,246);
+});
+const baleSideMat = new THREE.MeshStandardMaterial({ map:baleSideTex, bumpMap:baleSideTex, bumpScale:0.25, roughness:0.95, metalness:0 });
+const baleEndMat  = new THREE.MeshStandardMaterial({ map:baleEndTex,  bumpMap:baleEndTex,  bumpScale:0.15, roughness:0.95, metalness:0 });
+const baleMats = [baleEndMat, baleEndMat, baleSideMat, baleSideMat, baleSideMat, baleSideMat];
+const baleGeo = new THREE.BoxGeometry(1.3, 0.55, 0.55);
+const baleBandGeo = new THREE.BoxGeometry(0.07, 0.59, 0.59);
+const baleBandMat = new THREE.MeshStandardMaterial({ color:0x6e4f1e, roughness:1, metalness:0 });
+function makeBale(){
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(baleGeo, baleMats);
+  m.castShadow = true; m.receiveShadow = true; g.add(m);
+  for(const bx of [-0.38, 0.38]){
+    const b = new THREE.Mesh(baleBandGeo, baleBandMat);
+    b.position.x = bx; b.castShadow = true; g.add(b);
+  }
+  return g;
+}
 const cloudTex = makeTex(320,140,(c)=>{
   c.fillStyle='rgba(255,255,255,.92)';
   for(const [x,y,r] of [[90,90,42],[150,70,54],[215,88,44],[160,98,40]]){
@@ -613,17 +648,20 @@ function loadVehicle(key){
     if(v.scale) grp.scale.setScalar(v.scale);
     v.group = grp;
     setupVehicleAnim(key, v, grp, model);
-    /* yük balyaları (traktör römorku üstünde mini 2D balyalar) */
+    /* yük balyaları (traktör römorku üstünde 3D saman balyaları) */
     if(key==='collector'){
-      v.loadSprites = [];
-      for(let i=0;i<BALE_CAP;i++){
-        const m = new THREE.SpriteMaterial({ map:baleTex, alphaTest:0.3 });
-        const sp = new THREE.Sprite(m);
-        const col = i%2, row = Math.floor(i/2);
-        sp.position.set(-4.95 + row*0.85, 1.42 + (row>=2?0.80:0), col===0?0.48:-0.48);
-        sp.userData.base = sp.position.clone();
-        sp.scale.set(0.85,0.85,1); sp.visible=false;
-        grp.add(sp); v.loadSprites.push(sp);
+      v.loadBales = [];
+      const spots = [];
+      for(const by of [1.225, 1.775]) for(const bx of [-4.62, -3.22]) for(const bz of [-0.52, 0.52]) spots.push([bx, by, bz]);
+      for(const [bx, by, bz] of spots){
+        const b = makeBale();
+        const jy = (Math.random()-0.5)*0.07;
+        b.position.set(bx, by, bz);
+        b.rotation.y = jy;
+        b.userData.base = b.position.clone();
+        b.userData.yaw = jy;
+        b.visible = false;
+        grp.add(b); v.loadBales.push(b);
       }
     }
     if(++loaded>=3) document.getElementById('loading').classList.add('hidden');
@@ -1150,14 +1188,16 @@ function resolveVehicleCollisions(){
 }
 
 function spawnBale(x,z){
-  const m = new THREE.SpriteMaterial({ map:baleTex, alphaTest:0.3 });
-  const sp = new THREE.Sprite(m);
-  sp.scale.set(2.1,2.1,1); sp.center.set(0.5,0.06);
-  sp.position.set(x,0,z); scene.add(sp);
-  state.bales.push({ sp, x, z });
+  const b = makeBale();
+  const s = 0.92 + Math.random()*0.16;
+  b.scale.setScalar(s);
+  b.position.set(x, 0.275*s, z);
+  b.rotation.y = Math.random()*Math.PI;
+  scene.add(b);
+  state.bales.push({ obj:b, x, z });
 }
 function removeBale(i){
-  scene.remove(state.bales[i].sp); state.bales.splice(i,1);
+  scene.remove(state.bales[i].obj); state.bales.splice(i,1);
 }
 
 
@@ -1241,7 +1281,8 @@ function harvestLogic(v, f, dt){
   }
   if(state.sinceBale>=BALE_EVERY){
     state.sinceBale=0;
-    spawnBale(v.x - f.x*3.4 + (Math.random()-0.5)*1.4, v.z - f.z*3.4 + (Math.random()-0.5)*1.4);
+    const lat=(Math.random()-0.5)*1.6;
+    spawnBale(v.x - f.x*4.5 + left.x*lat, v.z - f.z*4.5 + left.z*lat);
   }
 }
 
@@ -1253,7 +1294,7 @@ function collectorLogic(v, f){
     if(Math.hypot(b.x-tx, b.z-tz) < 2.1){
       if(state.baleLoad < BALE_CAP){
         removeBale(i); state.baleLoad++; sfxBale();
-        vehicles.collector.loadSprites[state.baleLoad-1].visible = true;
+        vehicles.collector.loadBales[state.baleLoad-1].visible = true;
         toast(`🧱 Balya toplandı! (${state.baleLoad}/${BALE_CAP})`, 1200);
       } else { toast('⚠️ Römork dolu! DEPO\'ya gidip sat.', 1600); }
       break;
@@ -1271,7 +1312,7 @@ function depotLogic(v){
   if(state.active==='collector' && state.baleLoad>0){
     const n = state.baleLoad; state.baleLoad=0; state.balesSold+=n;
     state.money += n*BALE_PRICE; sfxSell();
-    vehicles.collector.loadSprites.forEach(s=>s.visible=false);
+    vehicles.collector.loadBales.forEach(s=>s.visible=false);
     toast(`🧱 ${n} balya satıldı (+₺${n*BALE_PRICE})`);
     checkWin();
   }
@@ -1367,8 +1408,8 @@ function resetGame(){
   for(let i=state.bales.length-1;i>=0;i--) removeBale(i);
   Object.assign(vehicles.combine,   { x:-52, z:22, a:0, speed:0, fuel:100 });
   Object.assign(vehicles.collector, { x:-52, z:33, a:0, speed:0, fuel:100 });
-  if(vehicles.collector.loadSprites)
-    vehicles.collector.loadSprites.forEach(s=>s.visible=false);
+  if(vehicles.collector.loadBales)
+    vehicles.collector.loadBales.forEach(s=>s.visible=false);
   state.active='combine'; lastHud='';
   $('winOverlay').classList.add('hidden');
 }
@@ -2168,12 +2209,13 @@ function animateVehicle(v, dt, t, steerIn){
     const T = A.trailer;
     _sq3.setFromAxisAngle(_axY, T.rel);
     applySpinner(T.S, T.rel);
-    if(v.loadSprites){
+    if(v.loadBales){
       const cr=Math.cos(T.rel), sr=Math.sin(T.rel), hx=T.hitch.x, hz=T.hitch.z;
-      for(const sp of v.loadSprites){
-        const b = sp.userData.base; if(!b) continue;
-        const dx=b.x-hx, dz=b.z-hz;
-        sp.position.set(hx + dx*cr + dz*sr, b.y, hz - dx*sr + dz*cr);
+      for(const b of v.loadBales){
+        const base = b.userData.base; if(!base) continue;
+        const dx=base.x-hx, dz=base.z-hz;
+        b.position.set(hx + dx*cr + dz*sr, base.y, hz - dx*sr + dz*cr);
+        b.rotation.y = (b.userData.yaw||0) + T.rel;
       }
     }
   }
