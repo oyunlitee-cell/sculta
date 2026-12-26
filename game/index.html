@@ -195,8 +195,9 @@ const WORLD_W = 120, WORLD_D = 84, TILE = 3;
 const COLS = 40, ROWS = 28;
 const FIELD = { c0:5, c1:36, r0:2, r1:25 };
 const DEPOT = { x0:-59, x1:-47, z0:13, z1:40 };       // satış/dolum bölgesi
-const TANK_CAP = 80, YIELD = 0.25, GRAIN_PRICE = 140; // ₺/t
-const BALE_CAP = 8, BALE_PRICE = 350, BALE_EVERY = 22; // karo başına balya
+const TANK_CAP = 80, YIELD = 0.25, GRAIN_PRICE = 140; // ₺/t (karo)
+const CELL_YIELD = YIELD/4; // hücre başına verim (4 hücre = 1 karo)
+const BALE_CAP = 8, BALE_PRICE = 350, BALE_EVERY = 88; // 88 hücre = 22 karo başına balya
 const PX = 14; // canvas tuvali: birim başına piksel
 
 const state = {
@@ -219,38 +220,47 @@ const gCanvas = document.createElement('canvas');
 gCanvas.width = WORLD_W*PX; gCanvas.height = WORLD_D*PX;
 const g = gCanvas.getContext('2d');
 
+function drawCanopyQuad(x, y, s, seed, fr){
+  const grd = g.createLinearGradient(x,y,x,y+s);
+  const v = rand(seed);
+  grd.addColorStop(0, v>0.5 ? '#c99b3e' : '#c19135');
+  grd.addColorStop(1, v>0.5 ? '#b0812c' : '#a3762a');
+  g.fillStyle = grd; g.fillRect(x,y,s,s);
+  g.fillStyle = `rgba(255,222,150,${(1-fr)*0.10})`; g.fillRect(x,y,s,s*0.55);
+  g.fillStyle = `rgba(72,58,18,${fr*0.10})`; g.fillRect(x,y+s*0.45,s,s*0.55);
+  for(let i=0;i<4;i++){ const ly = y+2+i*5;
+    g.fillStyle = i%2 ? 'rgba(255,232,165,.08)' : 'rgba(110,78,22,.09)';
+    g.fillRect(x, ly, s, 2); }
+  const cols = ['#e6c46e','#dcb155','#cfa344','#bd8a2f','#8f6a28','#eed28c'];
+  for(let i=0;i<130;i++){
+    const gx = x+rand(seed+i*3)*s, gy = y+rand(seed+i*7)*s;
+    g.strokeStyle = cols[(i*7)%6]; g.lineWidth = i%9===0 ? 1.6 : 1;
+    g.beginPath(); g.moveTo(gx,gy); g.lineTo(gx+0.8, gy-3-rand(seed+i*11)*2); g.stroke();
+  }
+  g.fillStyle='rgba(143,150,72,.20)';
+  for(let i=0;i<5;i++) g.fillRect(x+rand(seed+i*13)*s, y+rand(seed+i*17)*s, 5, 4);
+  g.fillStyle='rgba(90,64,18,.16)'; g.fillRect(x,y+s-2,s,2);
+}
+function drawStubbleQuad(x, y, s, seed){
+  g.fillStyle = rand(seed)>0.5 ? '#c7a55e' : '#bfa057'; g.fillRect(x,y,s,s);
+  g.strokeStyle='rgba(120,90,35,.6)'; g.lineWidth=1.4;
+  for(let i=0;i<16;i++){ const gx=x+rand(seed+i*5)*s, gy=y+rand(seed+i*11)*s;
+    g.beginPath(); g.moveTo(gx,gy); g.lineTo(gx+2,gy-5); g.stroke(); }
+  g.fillStyle='rgba(232,201,116,.75)';
+  g.fillRect(x+s*(0.12+rand(seed+99)*0.5), y+s*0.08, s*0.36, s*0.84);
+}
 function drawTile(c, r){
   const x = c*TILE*PX, y = r*TILE*PX, s = TILE*PX, n = c*31+r*977;
   const inField = c>=FIELD.c0 && c<=FIELD.c1 && r>=FIELD.r0 && r<=FIELD.r1;
   const isDepotStrip = c < FIELD.c0;
   const st = tiles[tileIdx(c,r)];
-  if (inField && st===1){                                   // altın buğday kanopisi (yukarıdan toprak görünmez)
-    const grd = g.createLinearGradient(x,y,x,y+s);
-    const v = rand(n);
-    grd.addColorStop(0, v>0.5 ? '#c99b3e' : '#c19135');
-    grd.addColorStop(1, v>0.5 ? '#b0812c' : '#a3762a');
-    g.fillStyle = grd; g.fillRect(x,y,s,s);
-    const fr = r/28;                                        // uzak sıra parlak, yakın sıra koyu
-    g.fillStyle = `rgba(255,222,150,${(1-fr)*0.10})`; g.fillRect(x,y,s,s*0.55);
-    g.fillStyle = `rgba(72,58,18,${fr*0.10})`; g.fillRect(x,y+s*0.45,s,s*0.55);
-    for(let i=0;i<8;i++){ const ly = y+3+i*5;               // ekim sıra şeritleri (tarla boyunca hizalı)
-      g.fillStyle = i%2 ? 'rgba(255,232,165,.08)' : 'rgba(110,78,22,.09)';
-      g.fillRect(x, ly, s, 2); }
-    const cols = ['#e6c46e','#dcb155','#cfa344','#bd8a2f','#8f6a28','#eed28c'];
-    for(let i=0;i<210;i++){                                 // başak/kılçık benekleri (ince tüyler)
-      const gx = x+rand(n+i*3)*s, gy = y+rand(n+i*7)*s;
-      g.strokeStyle = cols[(i*7)%6]; g.lineWidth = i%9===0 ? 1.6 : 1;
-      g.beginPath(); g.moveTo(gx,gy); g.lineTo(gx+0.8, gy-3-rand(n+i*11)*2); g.stroke();
+  if (inField){
+    for(let dy=0; dy<2; dy++) for(let dx=0; dx<2; dx++){
+      const cell = ((r-FIELD.r0)*2+dy)*CELLS_X + (c-FIELD.c0)*2+dx;
+      const qx=x+dx*s/2, qy=y+dy*s/2, qs=s/2, seed=cell*131+7;
+      if(cellDone[cell]) drawStubbleQuad(qx,qy,qs,seed);
+      else drawCanopyQuad(qx,qy,qs,seed, ((r-FIELD.r0)*2+dy)/CELLS_Z);
     }
-    g.fillStyle='rgba(143,150,72,.20)';                     // seyrek yeşilimsi gölge lekesi
-    for(let i=0;i<5;i++) g.fillRect(x+rand(n+i*13)*s, y+rand(n+i*17)*s, 5, 4);
-    g.fillStyle='rgba(90,64,18,.16)'; g.fillRect(x,y+s-2,s,2);
-  } else if (inField && st===2){                            // biçilmiş anız + saman şeridi
-    g.fillStyle = rand(n)>0.5 ? '#c7a55e' : '#bfa057'; g.fillRect(x,y,s,s);
-    g.strokeStyle='rgba(120,90,35,.6)'; g.lineWidth=1.4;
-    for(let i=0;i<16;i++){ const gx=x+rand(n+i*5)*s, gy=y+rand(n+i*11)*s;
-      g.beginPath(); g.moveTo(gx,gy); g.lineTo(gx+2,gy-5); g.stroke(); }
-    g.fillStyle='rgba(232,201,116,.75)'; g.fillRect(x+s*0.32,y+s*0.08,s*0.36,s*0.84); // şerit
   } else if (isDepotStrip){                                 // toprak depo şeridi
     g.fillStyle = rand(n)>0.45 ? '#a3805a' : '#9a7752'; g.fillRect(x,y,s,s);
     g.fillStyle='rgba(70,50,28,.25)';
@@ -515,6 +525,31 @@ function loadWheatDecoration(){
 }
 loadWheatDecoration();
 
+/* Hücre sistemi — her buğdayın kendi alanı (1.5 m hücreler; karo = 2x2 hücre) */
+const CELL = 1.5;
+const CELLS_X = (FIELD.c1-FIELD.c0+1)*2, CELLS_Z = (FIELD.r1-FIELD.r0+1)*2;
+const TOTAL_CELLS = CELLS_X*CELLS_Z;
+const FIELD_X0 = -WORLD_W/2 + FIELD.c0*TILE, FIELD_Z0 = -WORLD_D/2 + FIELD.r0*TILE;
+const cellDone = new Uint8Array(TOTAL_CELLS);
+const cellCut = new Int16Array(TOTAL_CELLS);
+const cellTotal = new Int16Array(TOTAL_CELLS);
+function cellIndexOf(x,z){
+  const cc = Math.max(0, Math.min(CELLS_X-1, ((x-FIELD_X0)/CELL)|0));
+  const cr = Math.max(0, Math.min(CELLS_Z-1, ((z-FIELD_Z0)/CELL)|0));
+  return cr*CELLS_X+cc;
+}
+function cellPlantCut(cell){
+  if(cellDone[cell]) return;
+  cellCut[cell]++;
+  if(cellTotal[cell]>0 && cellCut[cell]>=Math.ceil(cellTotal[cell]*0.6)){
+    cellDone[cell]=1;
+    state.wheatLeft--; state.tank=Math.min(TANK_CAP, state.tank+CELL_YIELD);
+    state.sinceBale++;
+    const cc=cell%CELLS_X, cr=(cell/CELLS_X)|0;
+    drawTile(FIELD.c0+(cc>>1), FIELD.r0+(cr>>1)); groundTex.needsUpdate=true;
+  }
+}
+
 /* 3D tarla buğdayı — biçilebilir tarlaya yoğun instanced saplar (desktop 16/karo, mobil 4/karo) */
 let fieldWheat = null;
 function loadFieldWheat(){
@@ -562,20 +597,17 @@ function loadFieldWheat(){
         setModelInstance(parts, i, dummy.matrix, true);
       };
       recs.forEach((_,i)=>applyRec(i, false));
-      fieldWheat = { parts, byTile, recs, applyRec };
-      for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++)
-        if(tiles[tileIdx(c,r)]!==1) hideFieldWheatAt(c, r);
+      const cellOf = recs.map(r=>cellIndexOf(r.x, r.z));
+      const cut = new Uint8Array(recs.length);
+      for(const ci of cellOf) cellTotal[ci]++;
+      fieldWheat = { parts, byTile, recs, applyRec, cellOf, cut };
+      recs.forEach((r,i)=>{ if(cellDone[cellOf[i]]){ cut[i]=1; applyRec(i,true); } });
     } catch(e){ console.warn('Tarla bugdayi yuklenemedi:', e); }
   }, undefined, (e)=>console.warn('Tarla bugdayi yuklenemedi:', e));
 }
-function hideFieldWheatAt(c, r){
-  if(!fieldWheat) return;
-  const idxs = fieldWheat.byTile.get(tileIdx(c,r));
-  if(!idxs) return;
-  for(const i of idxs) fieldWheat.applyRec(i, true);
-}
 function restoreFieldWheat(){
   if(!fieldWheat) return;
+  fieldWheat.cut.fill(0);
   fieldWheat.recs.forEach((_,i)=>fieldWheat.applyRec(i, false));
 }
 loadFieldWheat();
@@ -674,20 +706,17 @@ function loadCardWheat(){
     recs.forEach((_,i)=>applyRec(i,false));
     mesh.instanceMatrix.needsUpdate = true;
     scene.add(mesh);
-    cardWheat = { mesh, byTile, recs, applyRec };
-    for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++)
-      if(tiles[tileIdx(c,r)]!==1) hideCardWheatAt(c, r);
+    const cellOf = recs.map(r=>cellIndexOf(r.x, r.z));
+    const cut = new Uint8Array(recs.length);
+    for(const ci of cellOf) cellTotal[ci]++;
+    cardWheat = { mesh, byTile, recs, applyRec, cellOf, cut };
+    recs.forEach((r,i)=>{ if(cellDone[cellOf[i]]){ cut[i]=1; applyRec(i,true); } });
+    mesh.instanceMatrix.needsUpdate = true;
   } catch(e){ console.warn('Kart bugday eklenemedi:', e); }
-}
-function hideCardWheatAt(c, r){
-  if(!cardWheat) return;
-  const idxs = cardWheat.byTile.get(tileIdx(c,r));
-  if(!idxs) return;
-  for(const i of idxs) cardWheat.applyRec(i, true);
-  cardWheat.mesh.instanceMatrix.needsUpdate = true;
 }
 function restoreCardWheat(){
   if(!cardWheat) return;
+  cardWheat.cut.fill(0);
   cardWheat.recs.forEach((_,i)=>cardWheat.applyRec(i, false));
   cardWheat.mesh.instanceMatrix.needsUpdate = true;
 }
@@ -709,6 +738,65 @@ const sfxHarvest = ()=>beep(190+Math.random()*60, .04, 'square', .045);
 const sfxBale    = ()=>{ beep(620,.1,'sine',.15); beep(930,.14,'sine',.15,.09); };
 const sfxSell    = ()=>{ beep(880,.09,'triangle',.16); beep(1174,.09,'triangle',.16,.09); beep(1568,.18,'triangle',.16,.18); };
 const sfxSwitch  = ()=>beep(440,.07,'sine',.1);
+/* Motor + harman gürültüsü (sürekli üreteçler; hız ve kesime göre) */
+let engNodes=null, noiseBuf=null, threshGain=null, lastCutSfx=0;
+function ensureAudioGraph(){
+  if(!audioCtx || engNodes) return;
+  noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+  const ch = noiseBuf.getChannelData(0);
+  for(let i=0;i<ch.length;i++) ch[i] = Math.random()*2-1;
+  const mkEngine = (base)=>{
+    const o1 = audioCtx.createOscillator(); o1.type='sawtooth'; o1.frequency.value=base;
+    const o2 = audioCtx.createOscillator(); o2.type='square'; o2.frequency.value=base*0.5;
+    const fl = audioCtx.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=320; fl.Q.value=2;
+    const gn = audioCtx.createGain(); gn.gain.value=0;
+    o1.connect(fl); o2.connect(fl); fl.connect(gn); gn.connect(audioCtx.destination);
+    o1.start(); o2.start();
+    return {o1,o2,gn,base};
+  };
+  engNodes = { combine: mkEngine(52), collector: mkEngine(78) };
+  const src = audioCtx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+  const nf = audioCtx.createBiquadFilter(); nf.type='lowpass'; nf.frequency.value=520;
+  threshGain = audioCtx.createGain(); threshGain.gain.value=0;
+  src.connect(nf); nf.connect(threshGain); threshGain.connect(audioCtx.destination);
+  src.start();
+}
+function cuttingNoise(){
+  if(!soundOn || !audioCtx || !noiseBuf) return;
+  const now = performance.now();
+  if(now-lastCutSfx < 90) return;
+  lastCutSfx = now;
+  const t = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource(); src.buffer=noiseBuf;
+  src.playbackRate.value = 0.9+Math.random()*0.25;
+  const bp = audioCtx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=0.9;
+  bp.frequency.setValueAtTime(900+Math.random()*700, t);
+  bp.frequency.exponentialRampToValueAtTime(500, t+0.09);
+  const gn = audioCtx.createGain();
+  gn.gain.setValueAtTime(0.16, t);
+  gn.gain.exponentialRampToValueAtTime(0.001, t+0.1);
+  src.connect(bp); bp.connect(gn); gn.connect(audioCtx.destination);
+  src.start(t, Math.random()*0.5, 0.12);
+}
+function updateAudio(dt){
+  if(!audioCtx) return;
+  ensureAudioGraph();
+  if(!engNodes) return;
+  const tc = audioCtx.currentTime;
+  for(const k of ['combine','collector']){
+    const e = engNodes[k], v = vehicles[k];
+    const active = state.started && state.active===k;
+    const sp = Math.abs(v.speed);
+    const freq = e.base + sp*7 + (active?3:0);
+    const vol = !soundOn ? 0 : active ? 0.028 + Math.min(sp,12)*0.005 : 0.006;
+    e.o1.frequency.setTargetAtTime(freq, tc, 0.1);
+    e.o2.frequency.setTargetAtTime(freq*0.5, tc, 0.1);
+    e.gn.gain.setTargetAtTime(vol, tc, 0.12);
+  }
+  if(state.threshT>0) state.threshT-=dt;
+  const tv = (soundOn && state.threshT>0) ? 0.05 : 0;
+  threshGain.gain.setTargetAtTime(tv, tc, 0.08);
+}
 
 /* ================================================================
    GİRİŞ
@@ -781,20 +869,6 @@ function removeBale(i){
   scene.remove(state.bales[i].sp); state.bales.splice(i,1);
 }
 
-function cutAt(x,z){
-  const {c,r} = worldToTile(x,z);
-  if(c<FIELD.c0||c>FIELD.c1||r<FIELD.r0||r>FIELD.r1) return false;
-  if(tiles[tileIdx(c,r)]!==1) return false;
-  tiles[tileIdx(c,r)] = 2;
-  hideFieldWheatAt(c, r);
-  hideCardWheatAt(c, r);
-  drawTile(c,r); groundTex.needsUpdate = true;
-  state.wheatLeft--; state.tank = Math.min(TANK_CAP, state.tank+YIELD);
-  state.sinceBale++;
-  state.harvestSoundT -= 1;
-  if(state.harvestSoundT<=0){ sfxHarvest(); state.harvestSoundT=5; }
-  return true;
-}
 
 function updateVehicle(v, isActive, dt, inp, t){
   const f = fwdOf(v);
@@ -822,58 +896,49 @@ function updateVehicle(v, isActive, dt, inp, t){
 }
 
 function harvestLogic(v, f, dt){
-  if(state.active!=='combine' || v.speed < 0.4) return;
+  if(state.active!=='combine' || Math.abs(v.speed)<0.3) return;
   const left = { x:f.z, z:-f.x };
-  // Tabla alanı (header footprint): ön 2.70-3.82 m, yan ±2.32 m dikdörtgeni.
-  // Sadece bu alanın değdiği karolar biçilir (nokta örnekleme yok).
-  const U0=2.70, U1=3.82, HW=2.32;
-  const corners = [
-    [v.x+f.x*U0-left.x*HW, v.z+f.z*U0-left.z*HW],
-    [v.x+f.x*U0+left.x*HW, v.z+f.z*U0+left.z*HW],
-    [v.x+f.x*U1-left.x*HW, v.z+f.z*U1-left.z*HW],
-    [v.x+f.x*U1+left.x*HW, v.z+f.z*U1+left.z*HW],
-  ];
+  // Tabla alanı: ön 2.70-3.95 m, yan ±2.40 m. Her sap bu alanın altına girince tek başına biçilir.
+  const U0=2.70, U1=3.95, HW=2.40;
+  const inHeader = (x,z)=>{
+    const dx=x-v.x, dz=z-v.z;
+    const u=dx*f.x+dz*f.z, w=dx*left.x+dz*left.z;
+    return u>=U0 && u<=U1 && w>=-HW && w<=HW;
+  };
   let minx=1e9, maxx=-1e9, minz=1e9, maxz=-1e9;
-  for(const [px,pz] of corners){
+  for(const [u,w] of [[U0,-HW],[U0,HW],[U1,-HW],[U1,HW]]){
+    const px=v.x+f.x*u+left.x*w, pz=v.z+f.z*u+left.z*w;
     if(px<minx)minx=px; if(px>maxx)maxx=px;
     if(pz<minz)minz=pz; if(pz>maxz)maxz=pz;
   }
-  const t0 = worldToTile(minx,minz), t1 = worldToTile(maxx,maxz);
-  // Sadece gerçekten değilen karo biçilir: merkez tabla içindeyse ya da karonun %45+'i değiyorsa.
-  // Köşeden sıyıran tabla, değmediği yerleri boşaltmaz.
-  const toLocal = (px,pz)=>[ (px-v.x)*f.x+(pz-v.z)*f.z, (px-v.x)*left.x+(pz-v.z)*left.z ];
-  const clipPlane = (poly, inside, hit)=>{
-    const res=[];
-    for(let i=0;i<poly.length;i++){
-      const cur=poly[i], prv=poly[(i+poly.length-1)%poly.length];
-      const ci=inside(cur), pi=inside(prv);
-      if(ci!==pi) res.push(hit(prv,cur));
-      if(ci) res.push(cur);
+  const t0=worldToTile(minx,minz), t1=worldToTile(maxx,maxz);
+  let cutAny=false;
+  const testSys = (sys)=>{
+    if(!sys) return;
+    for(let r=Math.max(FIELD.r0,t0.r); r<=Math.min(FIELD.r1,t1.r); r++)
+     for(let c=Math.max(FIELD.c0,t0.c); c<=Math.min(FIELD.c1,t1.c); c++){
+      const idxs=sys.byTile.get(tileIdx(c,r));
+      if(!idxs) continue;
+      for(const i of idxs){
+        if(sys.cut[i]) continue;
+        const rec=sys.recs[i];
+        if(inHeader(rec.x, rec.z)){
+          sys.cut[i]=1; sys.applyRec(i,true); cellPlantCut(sys.cellOf[i]); cutAny=true;
+        }
+      }
     }
-    return res;
   };
-  let cut=false;
-  for(let r=Math.max(FIELD.r0,t0.r); r<=Math.min(FIELD.r1,t1.r); r++)
-   for(let c=Math.max(FIELD.c0,t0.c); c<=Math.min(FIELD.c1,t1.c); c++){
-    if(tiles[tileIdx(c,r)]!==1) continue;
-    const x0=-WORLD_W/2+c*TILE, z0=-WORLD_D/2+r*TILE, x1=x0+TILE, z1=z0+TILE;
-    const cxw=x0+TILE/2, czw=z0+TILE/2;
-    const [cu,cw] = toLocal(cxw,czw);
-    const centerIn = cu>=U0 && cu<=U1 && cw>=-HW && cw<=HW;
-    let frac = 0;
-    if(!centerIn){
-      let poly = [[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([px,pz])=>toLocal(px,pz));
-      poly = clipPlane(poly, q=>q[0]>=U0,  (p,q)=>{const t=(U0-p[0])/(q[0]-p[0]);  return [U0,  p[1]+t*(q[1]-p[1])];});
-      poly = clipPlane(poly, q=>q[0]<=U1,  (p,q)=>{const t=(U1-p[0])/(q[0]-p[0]);  return [U1,  p[1]+t*(q[1]-p[1])];});
-      poly = clipPlane(poly, q=>q[1]>=-HW, (p,q)=>{const t=(-HW-p[1])/(q[1]-p[1]); return [p[0]+t*(q[0]-p[0]), -HW];});
-      poly = clipPlane(poly, q=>q[1]<=HW,  (p,q)=>{const t=(HW-p[1])/(q[1]-p[1]);  return [p[0]+t*(q[0]-p[0]), HW];});
-      let area=0;
-      for(let i=0;i<poly.length;i++){ const A=poly[i], B=poly[(i+1)%poly.length]; area+=A[0]*B[1]-B[0]*A[1]; }
-      frac = Math.abs(area/2)/(TILE*TILE);
+  testSys(cardWheat);
+  testSys(fieldWheat);
+  if(cardWheat) cardWheat.mesh.instanceMatrix.needsUpdate=true;
+  if(cutAny){
+    cuttingNoise();
+    state.threshT = 0.6; // harman gürültüsü canlı tutulur (updateAudio)
+    if(state.tank>=TANK_CAP){
+      const now=performance.now();
+      if(!state._ft || now-state._ft>4000){ state._ft=now; toast('🌾 Tank doldu! DEPO\'ya gidip siloya boşalt (batı).', 1800); }
     }
-    if((centerIn || frac>=0.45) && cutAt(cxw,czw)) cut=true;
   }
-  if(cut && state.tank>=TANK_CAP) toast('🌾 Tank doldu! DEPO\'ya gidip siloya boşalt (batı).', 1800);
   if(state.sinceBale>=BALE_EVERY){
     state.sinceBale=0;
     spawnBale(v.x - f.x*3.4 + (Math.random()-0.5)*1.4, v.z - f.z*3.4 + (Math.random()-0.5)*1.4);
@@ -932,7 +997,12 @@ function drawMinimap(){
   mm.fillStyle='#5d9440'; mm.fillRect(0,0,w,h);
   mm.fillStyle='#a3805a'; mm.fillRect(0,0,(FIELD.c0*TILE)*sx,h);
   for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++){
-    mm.fillStyle = tiles[tileIdx(c,r)]===1 ? '#caa040' : '#c2a15c';
+    let doneCells=0;
+    for(let dy=0;dy<2;dy++) for(let dx=0;dx<2;dx++)
+      if(cellDone[((r-FIELD.r0)*2+dy)*CELLS_X+(c-FIELD.c0)*2+dx]) doneCells++;
+    const fr2=doneCells/4;
+    mm.fillStyle = fr2===0 ? '#caa040' : fr2===1 ? '#c2a15c'
+      : `rgb(${Math.round(202-8*fr2)},${Math.round(160+fr2)},${Math.round(64+28*fr2)})`;
     mm.fillRect(c*TILE*sx, r*TILE*sz, TILE*sx, TILE*sz);
   }
   mm.strokeStyle='#ffd76a'; mm.lineWidth=2;
@@ -986,12 +1056,13 @@ function updateHUD(){
 function resetGame(){
   for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++)
     tiles[tileIdx(c,r)] = 1;
+  cellDone.fill(0); cellCut.fill(0);
   drawGroundAll(); groundTex.needsUpdate = true;
   restoreFieldWheat();
   restoreCardWheat();
   state.tank=0; state.grainSold=0; state.money=0;
   state.baleLoad=0; state.balesSold=0; state.sinceBale=0; state.won=false;
-  state.wheatLeft = (FIELD.c1-FIELD.c0+1)*(FIELD.r1-FIELD.r0+1);
+  state.wheatLeft = TOTAL_CELLS;
   state.wheatTotal = state.wheatLeft;
   for(let i=state.bales.length-1;i>=0;i--) removeBale(i);
   Object.assign(vehicles.combine,   { x:-52, z:22, a:0, speed:0, fuel:100 });
@@ -1033,6 +1104,7 @@ function animate(){
   const fc = updateVehicle(vehicles.combine,   state.active==='combine',   dt, inp, t);
   const ft = updateVehicle(vehicles.collector, state.active==='collector', dt, inp, t);
   harvestLogic(vehicles.combine, fc, dt);
+  updateAudio(dt);
   collectorLogic(vehicles.collector, ft);
   depotLogic(vehicles[state.active], dt);
   if(state.wheatLeft===0) checkWin();
