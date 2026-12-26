@@ -64,3 +64,21 @@ biçilince saplar gizlenir, anız dokusu kalır.
 - Zemin tek canvas dokusudur; biçilen her karo anında dokuya yeniden çizilir.
 - Araştırma temeli: Farming Simulator mekanikleri (tabla ile biçme, saman şeridi,
   balya toplama) ve kazanç/yakıt dengesi.
+
+## Çiftlik sistemi (Hay Day tarzı)
+
+Haritanın batısında binalar, kuzeyinde bahçe yatakları var:
+
+- **Bahçe yatakları** (kuzey, 5 yatak): Buğday 🌾, Mısır 🌽, Havuç 🥕, Kabak 🎃, Çilek 🍓.
+  Yanaş + **[E]** ile ek, büyüme aşamalarını izle (filiz → orta → olgun), hazır olunca [E] ile topla.
+  Buğday hasadı tanka tahıl ekler; diğerleri envantere ürün girer.
+- **Yem değirmeni** (batı, silolu): 0,25 t tahıl → 1 yem 🧺.
+- **Fırın** (batı, bacası tüten): 0,25 t tahıl → 1 ekmek 🍞.
+- **Tavuk kümesi**: yemle besle → 20 sn'de yumurta 🥚.
+- **İnek ahırı**: yemle besle → 40 sn'de süt 🥛.
+- **Koyun ağılı** (doğu): yemle besle → 60 sn'de yün 🧶.
+- **Siparişler**: Soldaki "Çiftlik" kartından ürünleri teslim et, normal satışın 1,3 katını kazan.
+- **Seviye/XP**: Ekim, hasat, üretim ve siparişler XP verir; seviye atlayınca bonus coin.
+
+Kısayol: **[E]** yakınındaki bina/yatak/hayvanla etkileşim. Binalar ve yataklar
+araçlarla çarpışır (içinden geçilmez). Minimap'te çiftlik binaları renkli noktalarla işaretli.
