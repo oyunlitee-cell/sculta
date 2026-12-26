@@ -223,20 +223,21 @@ function drawTile(c, r){
   const inField = c>=FIELD.c0 && c<=FIELD.c1 && r>=FIELD.r0 && r<=FIELD.r1;
   const isDepotStrip = c < FIELD.c0;
   const st = tiles[tileIdx(c,r)];
-  if (inField && st===1){                                   // olgun buğday
+  if (inField && st===1){                                   // işlenmiş toprak (3D buğday üstünde durur)
     const grd = g.createLinearGradient(x,y,x,y+s);
     const v = rand(n);
-    grd.addColorStop(0, v>0.5 ? '#dcb04a' : '#d3a63e');
-    grd.addColorStop(1, v>0.5 ? '#c99b38' : '#bd8f2f');
+    grd.addColorStop(0, v>0.5 ? '#7d5f36' : '#755831');
+    grd.addColorStop(1, v>0.5 ? '#6b4e2b' : '#63482a');
     g.fillStyle = grd; g.fillRect(x,y,s,s);
-    g.strokeStyle = 'rgba(146,104,28,.55)'; g.lineWidth = 1.6;
-    for(let i=0;i<6;i++){ const lx = x+6+i*7+rand(n+i)*3;    // sıralar (x yönü)
-      g.beginPath(); g.moveTo(x,lx-y+x); g.lineTo(x+s, lx-y+x); g.stroke(); }
-    g.strokeStyle = 'rgba(255,226,140,.85)';
-    for(let i=0;i<26;i++){ const gx=x+rand(n+i*3)*s, gy=y+rand(n+i*7)*s;
-      g.beginPath(); g.moveTo(gx,gy); g.lineTo(gx+1.5,gy-6-rand(n+i)*4); g.stroke();
-      g.fillStyle='rgba(255,232,150,.9)'; g.fillRect(gx-1,gy-9-rand(n+i)*4,3,4); }
-    g.fillStyle='rgba(0,0,0,.10)'; g.fillRect(x,y+s-3,s,3);
+    g.strokeStyle = 'rgba(52,38,20,.55)'; g.lineWidth = 1.8;
+    for(let i=0;i<6;i++){ const ly = y+6+i*7+rand(n+i)*3;    // sürüm izleri (x yönü)
+      g.beginPath(); g.moveTo(x,ly); g.lineTo(x+s, ly); g.stroke(); }
+    g.strokeStyle = 'rgba(150,116,70,.5)'; g.lineWidth = 1;
+    for(let i=0;i<6;i++){ const ly = y+9+i*7+rand(n+i)*3;
+      g.beginPath(); g.moveTo(x,ly); g.lineTo(x+s, ly); g.stroke(); }
+    g.fillStyle='rgba(40,28,14,.35)';
+    for(let i=0;i<10;i++) g.fillRect(x+rand(n+i*13)*s, y+rand(n+i*17)*s, 4, 3);
+    g.fillStyle='rgba(0,0,0,.12)'; g.fillRect(x,y+s-3,s,3);
   } else if (inField && st===2){                            // biçilmiş anız + saman şeridi
     g.fillStyle = rand(n)>0.5 ? '#c7a55e' : '#bfa057'; g.fillRect(x,y,s,s);
     g.strokeStyle='rgba(120,90,35,.6)'; g.lineWidth=1.4;
@@ -522,7 +523,7 @@ function loadFieldWheat(){
       }
       const coarse = innerWidth < 700 || /Mobi|Android/i.test(navigator.userAgent);
       const offs = coarse ? [[-0.75,-0.75],[0.75,0.75]]
-                          : [[-0.8,-0.8],[0.8,-0.8],[-0.8,0.8],[0.8,0.8]];
+                          : [[0,0],[-0.95,0],[0.95,0],[0,-0.95],[0,0.95]];
       const recs = [], byTile = new Map();
       for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++){
         const cx = -WORLD_W/2 + (c+0.5)*TILE;
@@ -534,7 +535,7 @@ function loadFieldWheat(){
             z: cz + oz + (Math.random()-0.5)*0.7,
             rot: Math.random()*Math.PI*2,
             tilt: (Math.random()-0.5)*0.08,
-            sc: 1.55 + Math.random()*0.45,
+            sc: 1.7 + Math.random()*0.45,
             sy: 0.94 + Math.random()*0.14,
           };
           idxs.push(recs.length);
@@ -765,7 +766,7 @@ function drawMinimap(){
   mm.fillStyle='#5d9440'; mm.fillRect(0,0,w,h);
   mm.fillStyle='#a3805a'; mm.fillRect(0,0,(FIELD.c0*TILE)*sx,h);
   for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++){
-    mm.fillStyle = tiles[tileIdx(c,r)]===1 ? '#d9a83e' : '#c2a15c';
+    mm.fillStyle = tiles[tileIdx(c,r)]===1 ? '#8f6b24' : '#c2a15c';
     mm.fillRect(c*TILE*sx, r*TILE*sz, TILE*sx, TILE*sz);
   }
   mm.strokeStyle='#ffd76a'; mm.lineWidth=2;

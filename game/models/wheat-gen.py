@@ -136,22 +136,15 @@ HERO = dict(stem_seg=16, grain_segs=10, ngrains=4, N=19, spacing=0.0080,
                   'b': (0.060, -3, 9, (0.0315, 0.0018, 0.0435)),
                   'c': (0.054, -11, -7, (0.0290, -0.0018, 0.0405))},
             awns_long={'a': 0.098, 'b': 0.090, 'c': 0.084})
-GAME = dict(stem_seg=10, grain_segs=7, ngrains=3, N=15, spacing=0.0098,
-            s_hi=1.12, s_lo=0.95, ag0=38, ag1=28, aa0=18, aa1=11, zt=1.052, term_s=0.95,
-            awn_r0=0.0019, awn_r1=0.0004, awn_segs=5,
-            awns={'a': (0.070, 9, 0, (0.0230, 0.0000, 0.0385)),
-                  'b': (0.062, -3, 9, (0.0240, 0.0018, 0.0395)),
-                  'c': (0.056, -11, -7, (0.0220, -0.0018, 0.0370))},
-            awns_long={'a': 0.100, 'b': 0.092, 'c': 0.086})
-
-FIELD = dict(stem_seg=8, grain_segs=6, ngrains=3, N=13, spacing=0.0115,
-             s_hi=1.15, s_lo=0.98, ag0=38, ag1=28, aa0=18, aa1=11, zt=1.052, term_s=0.95,
-             awn_r0=0.0021, awn_r1=0.0004, awn_segs=4,
-             grain_profile="[(0, 0), (0.0034, 0.0020), (0.0054, 0.0090), (0.0052, 0.0170), (0.0030, 0.0225), (0, 0.0270)]",
-             awns={'a': (0.068, 9, 0, (0.0230, 0.0000, 0.0385)),
-                   'b': (0.060, -3, 9, (0.0240, 0.0018, 0.0395)),
-                   'c': (0.054, -11, -7, (0.0220, -0.0018, 0.0370))},
-             awns_long={'a': 0.095, 'b': 0.088, 'c': 0.082})
+FIELD = dict(stem_seg=6, grain_segs=5, ngrains=2, N=11, spacing=0.0135,
+             s_hi=1.18, s_lo=1.00, ag0=38, ag1=28, aa0=18, aa1=11, zt=1.048, term_s=0.95,
+             awn_r0=0.0022, awn_r1=0.0004, awn_segs=4,
+             grain_profile="[(0, 0), (0.0038, 0.0040), (0.0052, 0.0120), (0.0038, 0.0200), (0, 0.0270)]",
+             leaves=['leaf_l2', 'leaf_mid', 'leaf_flag'],
+             awns={'a': (0.066, 9, 0, (0.0130, 0.0000, 0.0305)),
+                   'b': (0.058, -3, 9, (0.0138, 0.0018, 0.0315)),
+                   'c': (0.052, -11, -7, (0.0122, -0.0018, 0.0288))},
+             awns_long={'a': 0.090, 'b': 0.084, 'c': 0.078})
 
 def emit_single(L, P):
     """Tek sapı tanımlar; (parça_adı, malzeme_anahtarı) listesini döndürür."""
@@ -178,6 +171,9 @@ def emit_single(L, P):
         ("leaf_mid",  0.615, 250, 0.021, (0.14, 0.12), (0.28,  0.04),  25, "leaf"),
         ("leaf_flag", 0.835, 178, 0.019, (0.10, 0.14), (0.23, 0.10),  18, "leaf_flag"),
     ]
+    _want = P.get('leaves')
+    if _want:
+        leaves = [lf for lf in leaves if lf[0] in _want]
     for (nm, zn, az, w, p1, p2, tw, mk) in leaves:
         part(nm, sheet_str(leaf_grid(zn, az, w, p1, p2, tw)), mk)
 
@@ -270,7 +266,6 @@ def build(clump=False, P=None):
 if __name__ == "__main__":
     for fname, clump, P in (("wheat.sculta", False, HERO),
                             ("wheat-clump.sculta", True, HERO),
-                            ("wheat-game.sculta", False, GAME),
                             ("wheat-field.sculta", False, FIELD)):
         text = build(clump, P)
         path = os.path.join(HERE, fname)
