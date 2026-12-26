@@ -1049,7 +1049,7 @@ function updateVehicle(v, isActive, dt, inp, t){
     if(!inp.fwd && !inp.back) v.speed *= Math.pow(0.12, dt);       // yuvarlanma direnci
     const maxF = v.maxF*(inp.fast?1.55:1);
     v.speed = clamp(v.speed, v.maxR, maxF);
-    const steer = (inp.left?1:0) - (inp.right?1:0);
+    const steer = (inp.right?1:0) - (inp.left?1:0);
     const turnF = clamp(Math.abs(v.speed)/2.2, 0, 1) * Math.sign(v.speed||1);
     v.a += steer * v.turn * turnF * dt;
     if(Math.abs(v.speed)>0.1) v.fuel = Math.max(0, v.fuel - dt*(inp.fast?1.5:0.75));
@@ -1946,19 +1946,19 @@ function interactNearest(){
    Z (yan) ekseninde döndürülür; direksiyon için Y ekseni eklenir.
    ================================================================ */
 const _axZ = new THREE.Vector3(0,0,1), _axY = new THREE.Vector3(0,1,0);
-const _sv = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion();
+const _sv = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sq3 = new THREE.Quaternion();
 function collectParts(root, rx){
   const a = [];
   root.traverse(o=>{ if(o.isMesh && rx.test(o.name||'')) a.push(o); });
   return a;
 }
-function makeSpinner(grp, parts){
+function makeSpinner(grp, parts, centerOverride){
   if(!parts.length) return null;
   grp.updateMatrixWorld(true);
   const box = new THREE.Box3();
   for(const p of parts) box.union(new THREE.Box3().setFromObject(p));
   const size = box.getSize(new THREE.Vector3());
-  const centerW = box.getCenter(new THREE.Vector3());
+  const centerW = centerOverride ? grp.localToWorld(centerOverride.clone()) : box.getCenter(new THREE.Vector3());
   const byParent = new Map();
   for(const p of parts){ if(!byParent.has(p.parent)) byParent.set(p.parent, []); byParent.get(p.parent).push(p); }
   const subs = [];
@@ -1969,7 +1969,7 @@ function makeSpinner(grp, parts){
   }
   return { subs, size, angle:0 };
 }
-function applySpinner(S, steerAngle){
+function applySpinner(S, steerAngle, pre){
   const qz = _sq.setFromAxisAngle(_axZ, S.angle);
   const qy = _sq2.setFromAxisAngle(_axY, steerAngle||0);
   for(const sub of S.subs){
@@ -1978,6 +1978,11 @@ function applySpinner(S, steerAngle){
       if(steerAngle) _sv.applyQuaternion(qy);
       it.m.position.copy(sub.center).add(_sv);
       it.m.quaternion.copy(qy).multiply(qz).multiply(it.bq);
+      if(pre){
+        _sv.copy(it.m.position).sub(pre.center).applyQuaternion(pre.q);
+        it.m.position.copy(pre.center).add(_sv);
+        it.m.quaternion.premultiply(pre.q);
+      }
     }
   }
 }
@@ -1996,9 +2001,9 @@ function setupVehicleAnim(key, v, grp, model){
     if(!S) continue;
     const r = Math.max(0.12, S.size.y/2);
     let steerAmt = 0;
-    if(key==='collector' && corner.startsWith('f')) steerAmt = 0.5;
-    if(key!=='collector' && corner.startsWith('r')) steerAmt = -0.45;
-    A.wheels.push({ S, steerAmt, r });
+    if(key==='collector' && corner.startsWith('f')) steerAmt = -0.5;
+    if(key!=='collector' && corner.startsWith('r')) steerAmt = 0.45;
+    A.wheels.push({ S, steerAmt, r, trailer: corner.startsWith('trailer') });
   }
   const reelParts = collectParts(grp, /^reel_(bat|spider|spoke|tine|shaft)/);
   if(reelParts.length) A.reel = makeSpinner(grp, reelParts);
@@ -2012,6 +2017,20 @@ function setupVehicleAnim(key, v, grp, model){
     const ms = Array.isArray(b.material) ? b.material : [b.material];
     for(const mm of ms) if(mm && !A.beaconMats.includes(mm)){ if(mm.emissive && mm.emissive.getHex && mm.emissive.getHex()===0) mm.emissive.setHex(0xff8c1a); A.beaconMats.push(mm); }
   }
+  if(key==='collector'){
+    const hitchParts = collectParts(grp, /^drawbar/);
+    const twParts = collectParts(grp, /^trailer_wheel/);
+    if(hitchParts.length && twParts.length){
+      grp.updateMatrixWorld(true);
+      const hb = new THREE.Box3(); for(const p of hitchParts) hb.union(new THREE.Box3().setFromObject(p));
+      const wb = new THREE.Box3(); for(const p of twParts) wb.union(new THREE.Box3().setFromObject(p));
+      const hitchM = grp.worldToLocal(new THREE.Vector3(hb.max.x, 0, (hb.min.z+hb.max.z)/2));
+      const axleM = grp.worldToLocal(new THREE.Vector3((wb.min.x+wb.max.x)/2, 0, (wb.min.z+wb.max.z)/2));
+      const trailerPartsAll = collectParts(grp, /^(trailer_|deck_|headboard|drawbar|stand_|rear_brace|rear_door)/);
+      const TS = makeSpinner(grp, trailerPartsAll, hitchM);
+      if(TS) A.trailer = { S: TS, hitch: hitchM, axle: axleM, L: Math.hypot(hitchM.x-axleM.x, hitchM.z-axleM.z), px:0, pz:0, rel:0, init:false };
+    }
+  }
   v.anim = A;
 }
 function animateVehicle(v, dt, t, steerIn){
@@ -2019,9 +2038,28 @@ function animateVehicle(v, dt, t, steerIn){
   const sp = v.speed;
   const si = (state.active===v.key) ? (steerIn||0) : 0;
   v.steerVis = (v.steerVis||0) + (si - (v.steerVis||0))*Math.min(1, dt*7);
+  if(A.trailer){
+    const T = A.trailer, grp = v.group;
+    grp.updateMatrixWorld(true);
+    const H = grp.localToWorld(new THREE.Vector3(T.hitch.x, 0, T.hitch.z));
+    if(!T.init){ const A0 = grp.localToWorld(new THREE.Vector3(T.axle.x, 0, T.axle.z)); T.px = A0.x; T.pz = A0.z; T.init = true; }
+    if(Math.abs(sp) > 0.05){
+      const dx = T.px - H.x, dz = T.pz - H.z, d = Math.hypot(dx, dz);
+      if(d > 0.0001){ T.px = H.x + dx/d*T.L; T.pz = H.z + dz/d*T.L; }
+    }
+    let fx = H.x - T.px, fz = H.z - T.pz;
+    const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    let rel = Math.atan2(-fz, fx) + v.a;
+    rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    const maxStep = 2.4*dt;
+    let dr = rel - T.rel; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    T.rel += Math.max(-maxStep, Math.min(maxStep, dr));
+    _sq3.setFromAxisAngle(_axY, T.rel);
+    applySpinner(T.S, T.rel);
+  }
   for(const w of A.wheels){
     w.S.angle -= sp*dt/w.r;
-    applySpinner(w.S, w.steerAmt ? v.steerVis*w.steerAmt : 0);
+    applySpinner(w.S, w.steerAmt ? v.steerVis*w.steerAmt : 0, (w.trailer && A.trailer) ? { center: A.trailer.hitch, q: _sq3 } : null);
   }
   const harv = v.harvester && state.active===v.key && Math.abs(sp)>0.3;
   if(A.reel){ A.reel.angle -= dt*(Math.abs(sp)*0.55 + (harv?1.6:0)); applySpinner(A.reel, 0); }
@@ -2046,7 +2084,7 @@ function animate(){
   updateAudio(dt);
   collectorLogic(vehicles.collector, ft);
   depotLogic(vehicles[state.active], dt);
-  const steerIn = state.started ? ((inp.left?1:0)-(inp.right?1:0)) : 0;
+  const steerIn = state.started ? ((inp.right?1:0)-(inp.left?1:0)) : 0;
   animateVehicle(vehicles.combine, dt, t, steerIn);
   animateVehicle(vehicles.collector, dt, t, steerIn);
   animateVehicle(vehicles.jd, dt, t, steerIn);
