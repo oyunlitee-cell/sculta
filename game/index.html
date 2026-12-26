@@ -87,7 +87,7 @@
     backdrop-filter:blur(4px); line-height:1; }
   #uiToggle:hover { background:rgba(40,70,44,.92); }
   #animInfo { position:absolute; right:14px; bottom:66px; z-index:41; background:rgba(20,38,22,.88); color:#ffe9a8;
-    font-size:11px; padding:4px 10px; border-radius:12px; opacity:0; transition:opacity .6s; pointer-events:none; }
+    font-size:11px; padding:4px 10px; border-radius:12px; opacity:0; transition:opacity .6s; pointer-events:auto; cursor:pointer; }
   body.clean-ui #hud, body.clean-ui #hint, body.clean-ui #controlsHelp,
   body.clean-ui #minimapWrap, body.clean-ui #toast { display:none !important; }
   #controlsHelp { position:absolute; left:12px; bottom:14px; z-index:10; font-size:10.5px; line-height:1.55; opacity:.82; }
@@ -626,7 +626,7 @@ function loadVehicle(key){
     grp.add(model); scene.add(grp);
     if(v.scale) grp.scale.setScalar(v.scale);
     v.group = grp;
-    setupVehicleAnim(key, v, grp);
+    setupVehicleAnim(key, v, grp, model);
     /* yük balyaları (traktör römorku üstünde mini 2D balyalar) */
     if(key==='collector'){
       v.loadSprites = [];
@@ -1959,30 +1959,48 @@ function interactNearest(){
 
 
 /* ================================================================
-   ARAÇ PARÇA ANİMASYONLARI — makara, tabla burgusu, bıçak çubuğu,
-   dönen tekerlekler, direksiyon (traktör ön / biçerdöver arka), flaşör
+   ARAÇ PARÇA ANİMASYONLARI (v2 — transform matematiği, pivot/attach yok)
+   GLB parçaları düz liste; bazılarının geometrisi baked (node=identity).
+   Her parçanın taban transformu saklanır, grup merkezi etrafında
+   Z (yan) ekseninde döndürülür; direksiyon için Y ekseni eklenir.
    ================================================================ */
-function findParts(root, rx){
-  const parts = [];
-  root.traverse(o=>{ if(o.isMesh && rx.test(o.name||'')) parts.push(o); });
-  return parts;
+const _axZ = new THREE.Vector3(0,0,1), _axY = new THREE.Vector3(0,1,0);
+const _sv = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion();
+function collectParts(root, rx){
+  const a = [];
+  root.traverse(o=>{ if(o.isMesh && rx.test(o.name||'')) a.push(o); });
+  return a;
 }
-function makePivot(grp, parts){
+function makeSpinner(grp, parts){
   if(!parts.length) return null;
   grp.updateMatrixWorld(true);
   const box = new THREE.Box3();
   for(const p of parts) box.union(new THREE.Box3().setFromObject(p));
-  const centerW = box.getCenter(new THREE.Vector3());
-  const centerL = grp.worldToLocal(centerW.clone());
   const size = box.getSize(new THREE.Vector3());
-  const pivot = new THREE.Group();
-  pivot.position.copy(centerL);
-  grp.add(pivot);
-  pivot.updateMatrixWorld(true);
-  for(const p of parts) pivot.attach(p);
-  return { pivot, size };
+  const centerW = box.getCenter(new THREE.Vector3());
+  const byParent = new Map();
+  for(const p of parts){ if(!byParent.has(p.parent)) byParent.set(p.parent, []); byParent.get(p.parent).push(p); }
+  const subs = [];
+  for(const [parent, ps] of byParent){
+    parent.updateWorldMatrix(true, false);
+    const center = parent.worldToLocal(centerW.clone());
+    subs.push({ center, items: ps.map(m=>({ m, bp:m.position.clone(), bq:m.quaternion.clone() })) });
+  }
+  return { subs, size, angle:0 };
 }
-function setupVehicleAnim(key, v, grp){
+function applySpinner(S, steerAngle){
+  const qz = _sq.setFromAxisAngle(_axZ, S.angle);
+  const qy = _sq2.setFromAxisAngle(_axY, steerAngle||0);
+  for(const sub of S.subs){
+    for(const it of sub.items){
+      _sv.copy(it.bp).sub(sub.center).applyQuaternion(qz);
+      if(steerAngle) _sv.applyQuaternion(qy);
+      it.m.position.copy(sub.center).add(_sv);
+      it.m.quaternion.copy(qy).multiply(qz).multiply(it.bq);
+    }
+  }
+}
+function setupVehicleAnim(key, v, grp, model){
   v.key = key; v.steerVis = 0;
   const A = { wheels:[], augers:[], reel:null, cutter:null, beaconMats:[] };
   const cornerParts = new Map();
@@ -1993,30 +2011,23 @@ function setupVehicleAnim(key, v, grp){
     if(m){ if(!cornerParts.has(m[1])) cornerParts.set(m[1], []); cornerParts.get(m[1]).push(o); }
   });
   for(const [corner, parts] of cornerParts){
-    const spin = makePivot(grp, parts);
-    if(!spin) continue;
-    const r = Math.max(0.12, spin.size.y/2);
-    let steer = null, steerAmt = 0;
-    if(key==='collector' && corner.startsWith('f')) steerAmt = 0.5;       // traktör: ön tekerlek direksiyonu
-    if(key!=='collector' && corner.startsWith('r')) steerAmt = -0.4;      // biçerdöver: arka tekerlek direksiyonu
-    if(steerAmt!==0){
-      steer = new THREE.Group();
-      steer.position.copy(spin.pivot.position);
-      grp.add(steer);
-      steer.updateMatrixWorld(true);
-      steer.attach(spin.pivot);
-    }
-    A.wheels.push({ spin: spin.pivot, steer, steerAmt, r });
+    const S = makeSpinner(grp, parts);
+    if(!S) continue;
+    const r = Math.max(0.12, S.size.y/2);
+    let steerAmt = 0;
+    if(key==='collector' && corner.startsWith('f')) steerAmt = 0.5;
+    if(key!=='collector' && corner.startsWith('r')) steerAmt = -0.4;
+    A.wheels.push({ S, steerAmt, r });
   }
-  const reelParts = findParts(grp, /^reel_(bat|spider|spoke|tine|shaft)/);
-  if(reelParts.length) A.reel = makePivot(grp, reelParts);
+  const reelParts = collectParts(grp, /^reel_(bat|spider|spoke|tine|shaft)/);
+  if(reelParts.length) A.reel = makeSpinner(grp, reelParts);
   for(const rx of [/^header_auger/, /^header_drum/]){
-    const ps = findParts(grp, rx);
-    if(ps.length){ const p = makePivot(grp, ps); if(p) A.augers.push(p); }
+    const ps = collectParts(grp, rx);
+    if(ps.length){ const S = makeSpinner(grp, ps); if(S) A.augers.push(S); }
   }
-  const cutters = findParts(grp, /^cutter_beam/);
+  const cutters = collectParts(grp, /^cutter_beam/);
   if(cutters.length) A.cutter = { mesh: cutters[0], baseZ: cutters[0].position.z };
-  for(const b of findParts(grp, /^beacon$/)){
+  for(const b of collectParts(grp, /^beacon$/)){
     const ms = Array.isArray(b.material) ? b.material : [b.material];
     for(const mm of ms) if(mm && !A.beaconMats.includes(mm)){ if(mm.emissive && mm.emissive.getHex && mm.emissive.getHex()===0) mm.emissive.setHex(0xff8c1a); A.beaconMats.push(mm); }
   }
@@ -2025,20 +2036,21 @@ function setupVehicleAnim(key, v, grp){
   if(dbg){
     dbg.textContent = `🎞 ${key}: tekerlek ${A.wheels.length} · makara ${A.reel?1:0} · burgu ${A.augers.length} · bıçak ${A.cutter?1:0}`;
     dbg.style.opacity = '1';
-    clearTimeout(window.__animDbgT);
-    window.__animDbgT = setTimeout(()=>{ dbg.style.opacity='0'; }, 12000);
+    dbg.onclick = ()=>{ dbg.style.opacity='0'; };
   }
 }
 function animateVehicle(v, dt, t, steerIn){
   const A = v.anim; if(!A) return;
   const sp = v.speed;
-  for(const w of A.wheels) w.spin.rotation.z -= sp*dt/w.r;
   const si = (state.active===v.key) ? (steerIn||0) : 0;
   v.steerVis = (v.steerVis||0) + (si - (v.steerVis||0))*Math.min(1, dt*7);
-  for(const w of A.wheels) if(w.steer) w.steer.rotation.y = v.steerVis*w.steerAmt;
+  for(const w of A.wheels){
+    w.S.angle -= sp*dt/w.r;
+    applySpinner(w.S, w.steerAmt ? v.steerVis*w.steerAmt : 0);
+  }
   const harv = v.harvester && state.active===v.key && Math.abs(sp)>0.3;
-  if(A.reel) A.reel.pivot.rotation.z -= dt*(Math.abs(sp)*0.55 + (harv?1.6:0));
-  for(const a of A.augers) a.pivot.rotation.z -= dt*((harv?7:0) + Math.abs(sp)*0.9);
+  if(A.reel){ A.reel.angle -= dt*(Math.abs(sp)*0.55 + (harv?1.6:0)); applySpinner(A.reel, 0); }
+  for(const a of A.augers){ a.angle -= dt*((harv?7:0) + Math.abs(sp)*0.9); applySpinner(a, 0); }
   if(A.cutter) A.cutter.mesh.position.z = A.cutter.baseZ + Math.sin(t*30)*0.055*(harv?1:0);
   if(A.beaconMats.length){
     const k = Math.sin(t*6.5) > 0 ? 1.8 : 0.05;
@@ -2063,6 +2075,8 @@ function animate(){
   animateVehicle(vehicles.combine, dt, t, steerIn);
   animateVehicle(vehicles.collector, dt, t, steerIn);
   animateVehicle(vehicles.jd, dt, t, steerIn);
+  { const av2 = vehicles[state.active], dbg = document.getElementById('animInfo');
+    if(dbg && av2.anim) dbg.textContent = `🎞 ${av2.key}: tekerlek ${av2.anim.wheels.length} · makara ${av2.anim.reel?1:0} · burgu ${av2.anim.augers.length} · açı ${av2.anim.reel ? (Math.round(av2.anim.reel.angle*57.3)%360) : '-'}°`; }
   if(state.wheatLeft===0) checkWin();
 
   /* toz */
