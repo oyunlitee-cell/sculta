@@ -144,6 +144,15 @@ GAME = dict(stem_seg=10, grain_segs=7, ngrains=3, N=15, spacing=0.0098,
                   'c': (0.056, -11, -7, (0.0220, -0.0018, 0.0370))},
             awns_long={'a': 0.100, 'b': 0.092, 'c': 0.086})
 
+FIELD = dict(stem_seg=8, grain_segs=6, ngrains=3, N=13, spacing=0.0115,
+             s_hi=1.15, s_lo=0.98, ag0=38, ag1=28, aa0=18, aa1=11, zt=1.052, term_s=0.95,
+             awn_r0=0.0021, awn_r1=0.0004, awn_segs=4,
+             grain_profile="[(0, 0), (0.0034, 0.0020), (0.0054, 0.0090), (0.0052, 0.0170), (0.0030, 0.0225), (0, 0.0270)]",
+             awns={'a': (0.068, 9, 0, (0.0230, 0.0000, 0.0385)),
+                   'b': (0.060, -3, 9, (0.0240, 0.0018, 0.0395)),
+                   'c': (0.054, -11, -7, (0.0220, -0.0018, 0.0370))},
+             awns_long={'a': 0.095, 'b': 0.088, 'c': 0.082})
+
 def emit_single(L, P):
     """Tek sapı tanımlar; (parça_adı, malzeme_anahtarı) listesini döndürür."""
     parts = []
@@ -173,8 +182,8 @@ def emit_single(L, P):
         part(nm, sheet_str(leaf_grid(zn, az, w, p1, p2, tw)), mk)
 
     # ---- başakçık ara parçaları: tane (revolve) x3 birleşimi + kılçıklar (cone)
-    L.append(f"grain = revolve([(0, 0), (0.0034, 0.0016), (0.0052, 0.0070), (0.0058, 0.0125), "
-             f"(0.0052, 0.0180), (0.0036, 0.0225), (0.0017, 0.0255), (0, 0.0270)], segs={P['grain_segs']})")
+    prof = P.get('grain_profile', "[(0, 0), (0.0034, 0.0016), (0.0052, 0.0070), (0.0058, 0.0125), (0.0052, 0.0180), (0.0036, 0.0225), (0.0017, 0.0255), (0, 0.0270)]")
+    L.append(f"grain = revolve({prof}, segs={P['grain_segs']})")
     gsrc = ["grain"]
     if P['ngrains'] >= 2:
         L.append("gr2 = grain | rot(0, 24, 0) | move(0.0042, 0, 0.0110)"); gsrc.append("gr2")
@@ -261,7 +270,8 @@ def build(clump=False, P=None):
 if __name__ == "__main__":
     for fname, clump, P in (("wheat.sculta", False, HERO),
                             ("wheat-clump.sculta", True, HERO),
-                            ("wheat-game.sculta", False, GAME)):
+                            ("wheat-game.sculta", False, GAME),
+                            ("wheat-field.sculta", False, FIELD)):
         text = build(clump, P)
         path = os.path.join(HERE, fname)
         with open(path, "w", encoding="utf-8") as fh:

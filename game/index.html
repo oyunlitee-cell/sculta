@@ -490,9 +490,11 @@ function loadWheatDecoration(){
       for(let x=-42;x<=56;x+=5.2) put(x+(Math.random()-0.5)*1.4,  37.3+(Math.random()-0.5)*1.4);
       for(let z=-34;z<=34;z+=5.6) put(52.3+(Math.random()-0.5)*2.0, z+(Math.random()-0.5)*1.6);
       for(let z=-36;z<=-17;z+=4.8) put(-56.8+(Math.random()-0.5)*1.8, z+(Math.random()-0.5)*1.4);
-      makeInstanced(parts, spots.length, false);
+      const coarseDeco = innerWidth < 700 || /Mobi|Android/i.test(navigator.userAgent);
+      const useSpots = coarseDeco ? spots.filter((_,i)=>i%3===0) : spots;
+      makeInstanced(parts, useSpots.length, false);
       const dummy = new THREE.Object3D();
-      spots.forEach(([x,z], i)=>{
+      useSpots.forEach(([x,z], i)=>{
         dummy.position.set(x, 0, z);
         dummy.rotation.set((Math.random()-0.5)*0.06, Math.random()*Math.PI*2, (Math.random()-0.5)*0.06);
         const sc = 1.25 + Math.random()*0.55;
@@ -508,7 +510,7 @@ loadWheatDecoration();
 /* 3D tarla buğdayı — biçilebilir tarlaya instanced saplar (karo başına 1 sap, stilize büyük boy) */
 let fieldWheat = null;
 function loadFieldWheat(){
-  new GLTFLoader().load('models/wheat-game.glb', (gltf)=>{
+  new GLTFLoader().load('models/wheat-field.glb', (gltf)=>{
     try {
       const parts = buildInstancedModel(gltf.scene);
       for(const p of parts){
@@ -519,19 +521,26 @@ function loadFieldWheat(){
         }
       }
       const coarse = innerWidth < 700 || /Mobi|Android/i.test(navigator.userAgent);
+      const offs = coarse ? [[-0.75,-0.75],[0.75,0.75]]
+                          : [[-0.8,-0.8],[0.8,-0.8],[-0.8,0.8],[0.8,0.8]];
       const recs = [], byTile = new Map();
       for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++){
-        if(coarse && ((c+r)%2===1)) continue;
-        const rec = {
-          x: -WORLD_W/2 + (c+0.5)*TILE + (Math.random()-0.5)*1.8,
-          z: -WORLD_D/2 + (r+0.5)*TILE + (Math.random()-0.5)*1.8,
-          rot: Math.random()*Math.PI*2,
-          tilt: (Math.random()-0.5)*0.07,
-          sc: 2.0 + Math.random()*0.5,
-          sy: 0.94 + Math.random()*0.14,
-        };
-        byTile.set(tileIdx(c,r), recs.length);
-        recs.push(rec);
+        const cx = -WORLD_W/2 + (c+0.5)*TILE;
+        const cz = -WORLD_D/2 + (r+0.5)*TILE;
+        const idxs = [];
+        for(const [ox,oz] of offs){
+          const rec = {
+            x: cx + ox + (Math.random()-0.5)*0.7,
+            z: cz + oz + (Math.random()-0.5)*0.7,
+            rot: Math.random()*Math.PI*2,
+            tilt: (Math.random()-0.5)*0.08,
+            sc: 1.55 + Math.random()*0.45,
+            sy: 0.94 + Math.random()*0.14,
+          };
+          idxs.push(recs.length);
+          recs.push(rec);
+        }
+        byTile.set(tileIdx(c,r), idxs);
       }
       makeInstanced(parts, recs.length, true);
       const dummy = new THREE.Object3D();
@@ -540,7 +549,7 @@ function loadFieldWheat(){
         const rec = recs[i];
         dummy.position.set(rec.x, 0, rec.z);
         dummy.rotation.set(rec.tilt, rec.rot, rec.tilt*0.7);
-        dummy.scale.set(rec.sc*1.12, rec.sc*rec.sy, rec.sc*1.12);
+        dummy.scale.set(rec.sc*1.15, rec.sc*rec.sy, rec.sc*1.15);
         dummy.updateMatrix();
         setModelInstance(parts, i, dummy.matrix, true);
       };
@@ -553,9 +562,9 @@ function loadFieldWheat(){
 }
 function hideFieldWheatAt(c, r){
   if(!fieldWheat) return;
-  const i = fieldWheat.byTile.get(tileIdx(c,r));
-  if(i===undefined) return;
-  fieldWheat.applyRec(i, true);
+  const idxs = fieldWheat.byTile.get(tileIdx(c,r));
+  if(!idxs) return;
+  for(const i of idxs) fieldWheat.applyRec(i, true);
 }
 function restoreFieldWheat(){
   if(!fieldWheat) return;
