@@ -1717,7 +1717,7 @@ function buildFarmLabels(){
   label('🐑 Koyun Ağılı', 52, 5.2, -16, 1.05);
   buildBarn(-53,-39.5);
   label('🏚 Büyük Ahır', -53, 10.2, -39.5, 1.2);
-  buildWell(-48.8,-24.5); buildPigPen(52,8); buildDog(-47,-33.5); buildSunflowers();
+  buildWell(-48.8,-24.5); buildPigPen(52,8); buildDog(-47,-33.5); buildSunflowers(); buildMountains(); buildPicnic(49.5,22.5); buildStand(47.5,18);
   label('🐖 Domuz Ağılı', 52, 5.2, 8, 1.05);
   for(const b of beds){
     label(`${CROPS[b.cropKey].icon} ${CROPS[b.cropKey].name}`, b.x, 4.3, b.z, 0.6);
@@ -1795,6 +1795,41 @@ function buildSunflowers(){
     const face = fcyl(0.24,0.24,0.05,0xf2c94c,0,h+0.16,0.18,g,12); face.rotation.x = Math.PI/2-0.25;
     i++;
   }
+}
+
+
+function buildMountains(){
+  const mtn = (x,z,r,h,c1)=>{
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r,h,7), FM(c1));
+    m.position.set(x,h/2-0.3,z); m.rotation.y = x*0.13+z*0.7; scene.add(m);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(r*0.38,h*0.34,7), FM(0xf5f2ea));
+    cap.position.set(x,h-h*0.17-0.3,z); cap.rotation.y = m.rotation.y; scene.add(cap);
+  };
+  mtn(-95,-40,26,24,0x8fa3b8); mtn(-85,15,20,17,0x7d94ad); mtn(85,-55,28,26,0x8fa3b8); mtn(98,25,22,19,0x839bb2);
+  mtn(-30,-88,30,22,0x8fa3b8); mtn(35,-92,34,28,0x7d94ad); mtn(0,98,30,20,0x8fa3b8); mtn(-62,82,24,18,0x839bb2); mtn(62,88,26,21,0x7d94ad);
+}
+function buildPicnic(x,z){
+  const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = 0.5; scene.add(g);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(2.6,2), FM(0xc0392b));
+  base.rotation.x = -Math.PI/2; base.position.y = 0.05; g.add(base);
+  for(const off of [-0.8,0,0.8]) fbox(2.6,0.02,0.28,0xfff6e0,0,0.07,off,g);
+  fbox(0.55,0.35,0.4,0xa9743f,-0.7,0.22,-0.4,g);
+  fcyl(0.16,0.13,0.06,0xffffff,0.3,0.1,0.3,g,10); fcyl(0.16,0.13,0.06,0xffffff,0.7,0.1,-0.2,g,10);
+  fsph(0.12,0xe23b4e,0.45,0.16,0.05,g); fsph(0.12,0xe87c2c,0.62,0.16,0.28,g);
+}
+function buildStand(x,z){
+  const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = -0.4; scene.add(g);
+  fbox(3.4,0.12,1.6,0x8a5c30,0,1.05,0,g);
+  fbox(3.4,0.1,1.6,0x9a713f,0,0.45,0,g);
+  for(const [px,pz] of [[-1.5,-0.6],[1.5,-0.6],[-1.5,0.6],[1.5,0.6]]) fbox(0.14,1.05,0.14,0x6e4526,px,0.52,pz,g);
+  const awn = fbox(3.8,0.08,2.0,0xb53a2c,0,2.35,0,g); awn.rotation.x = 0.18;
+  for(const s of [-1,1]) fbox(0.12,1.5,0.12,0x6e4526,s*1.7,1.75,-0.8,g);
+  const piles = [[0xe87c2c,0.2],[0xe23b4e,0.17],[0xf2c94c,0.15],[0xd9a83c,0.17]];
+  piles.forEach(([c,r],i)=>{
+    for(let j=0;j<3;j++) fsph(r,c,-1.05+i*0.72+(j%2)*0.18-0.09,1.2,-0.3+Math.floor(j/2)*0.4,g);
+  });
+  for(let j=0;j<3;j++) fsph(0.16,0xd9a83c,-0.9+j*0.4,0.66,0.2,g);
+  BLOCKERS.push({x,z,r:1.9});
 }
 
 function buildFarm(){
