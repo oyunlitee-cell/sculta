@@ -839,20 +839,39 @@ function harvestLogic(v, f, dt){
     if(pz<minz)minz=pz; if(pz>maxz)maxz=pz;
   }
   const t0 = worldToTile(minx,minz), t1 = worldToTile(maxx,maxz);
-  const axes = [[1,0],[0,1],[f.x,f.z],[left.x,left.z]];
+  // Sadece gerçekten değilen karo biçilir: merkez tabla içindeyse ya da karonun %45+'i değiyorsa.
+  // Köşeden sıyıran tabla, değmediği yerleri boşaltmaz.
+  const toLocal = (px,pz)=>[ (px-v.x)*f.x+(pz-v.z)*f.z, (px-v.x)*left.x+(pz-v.z)*left.z ];
+  const clipPlane = (poly, inside, hit)=>{
+    const res=[];
+    for(let i=0;i<poly.length;i++){
+      const cur=poly[i], prv=poly[(i+poly.length-1)%poly.length];
+      const ci=inside(cur), pi=inside(prv);
+      if(ci!==pi) res.push(hit(prv,cur));
+      if(ci) res.push(cur);
+    }
+    return res;
+  };
   let cut=false;
   for(let r=Math.max(FIELD.r0,t0.r); r<=Math.min(FIELD.r1,t1.r); r++)
    for(let c=Math.max(FIELD.c0,t0.c); c<=Math.min(FIELD.c1,t1.c); c++){
     if(tiles[tileIdx(c,r)]!==1) continue;
     const x0=-WORLD_W/2+c*TILE, z0=-WORLD_D/2+r*TILE, x1=x0+TILE, z1=z0+TILE;
-    let hit=true;
-    for(const [ax,az] of axes){
-      let rMin=1e9, rMax=-1e9, tMin=1e9, tMax=-1e9;
-      for(const [px,pz] of corners){ const d=px*ax+pz*az; if(d<rMin)rMin=d; if(d>rMax)rMax=d; }
-      for(const [px,pz] of [[x0,z0],[x1,z0],[x1,z1],[x0,z1]]){ const d=px*ax+pz*az; if(d<tMin)tMin=d; if(d>tMax)tMax=d; }
-      if(rMax<tMin+1e-4 || tMax<rMin+1e-4){ hit=false; break; }
+    const cxw=x0+TILE/2, czw=z0+TILE/2;
+    const [cu,cw] = toLocal(cxw,czw);
+    const centerIn = cu>=U0 && cu<=U1 && cw>=-HW && cw<=HW;
+    let frac = 0;
+    if(!centerIn){
+      let poly = [[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([px,pz])=>toLocal(px,pz));
+      poly = clipPlane(poly, q=>q[0]>=U0,  (p,q)=>{const t=(U0-p[0])/(q[0]-p[0]);  return [U0,  p[1]+t*(q[1]-p[1])];});
+      poly = clipPlane(poly, q=>q[0]<=U1,  (p,q)=>{const t=(U1-p[0])/(q[0]-p[0]);  return [U1,  p[1]+t*(q[1]-p[1])];});
+      poly = clipPlane(poly, q=>q[1]>=-HW, (p,q)=>{const t=(-HW-p[1])/(q[1]-p[1]); return [p[0]+t*(q[0]-p[0]), -HW];});
+      poly = clipPlane(poly, q=>q[1]<=HW,  (p,q)=>{const t=(HW-p[1])/(q[1]-p[1]);  return [p[0]+t*(q[0]-p[0]), HW];});
+      let area=0;
+      for(let i=0;i<poly.length;i++){ const A=poly[i], B=poly[(i+1)%poly.length]; area+=A[0]*B[1]-B[0]*A[1]; }
+      frac = Math.abs(area/2)/(TILE*TILE);
     }
-    if(hit && cutAt(x0+TILE/2, z0+TILE/2)) cut=true;
+    if((centerIn || frac>=0.45) && cutAt(cxw,czw)) cut=true;
   }
   if(cut && state.tank>=TANK_CAP) toast('🌾 Tank doldu! DEPO\'ya gidip siloya boşalt (batı).', 1800);
   if(state.sinceBale>=BALE_EVERY){
