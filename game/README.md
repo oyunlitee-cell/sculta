@@ -38,6 +38,7 @@ Araçlar ayrı `.sculta` dosyalarından çok parçalı GLB sahnelerine çevrildi
 
 ```bash
 npx sculta-3d eval --strict --scene --out combine.glb   --render preview-combine.png   --view iso models/combine.sculta
+python3 models/combine2-gen.py && npx sculta-3d eval --strict --scene --out combine2.glb --render preview-combine2.png --view iso models/combine2.sculta  # ekstra gerçekçi JD S780 tarzı model (oyunda kırmızı combine kullanılır)
 npx sculta-3d eval --strict --scene --out collector.glb --render preview-collector.png --view iso models/collector.sculta
 ```
 
