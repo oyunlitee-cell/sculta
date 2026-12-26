@@ -1573,6 +1573,82 @@ function buildBed(x,z,cropKey){
   return bed;
 }
 
+
+function buildHayDayDecor(){
+  const mud = (x,z,r)=>{ const m = fcyl(r,r*1.05,0.05,0x77603c,x,0.03,z,scene,12); m.scale.z = 0.75; };
+  mud(-53.5,-1.5,1.4); mud(-50.5,-4.5,1.1);
+  mud(-55,9,1.6); mud(-50,4.5,1.2);
+  mud(51,-17.5,1.3); mud(53.5,-14.5,0.9);
+  /* küvet yemlik (inek ahırı) */
+  const tub = new THREE.Group(); tub.position.set(-55.6,0,9.6); tub.rotation.y = 0.5; scene.add(tub);
+  fbox(1.7,0.5,0.85,0xf2ede2,0,0.3,0,tub);
+  fbox(1.5,0.12,0.65,0xf2c94c,0,0.56,0,tub);
+  for(const [lx,lz] of [[-0.7,-0.3],[0.7,-0.3],[-0.7,0.3],[0.7,0.3]]) fcyl(0.04,0.04,0.18,0x8a857c,lx,0.09,lz,tub,6);
+  /* fener direkleri */
+  const lantern = (x,z)=>{
+    const g = new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+    fcyl(0.07,0.09,2.3,0x6e4526,0,1.15,0,g,7);
+    fbox(0.85,0.09,0.09,0x6e4526,0.35,2.24,0,g);
+    fbox(0.34,0.44,0.34,0x3a3230,0.72,1.95,0,g);
+    fbox(0.24,0.32,0.24,0xffdf8a,0.72,1.95,0,g);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3,0.22,4), FM(0xb53a2c)); cap.position.set(0.72,2.28,0); cap.rotation.y = Math.PI/4; g.add(cap);
+    BLOCKERS.push({x,z,r:0.45});
+  };
+  lantern(-47,-16); lantern(-47,2); lantern(48,-10.5); lantern(50,25.8);
+  /* variller + kasalar */
+  const barrels = (x,z)=>{
+    let i = 0;
+    for(const [ox,oz] of [[0,0],[0.68,0.2],[0.3,0.62]]){
+      fcyl(0.32,0.32,0.82,0x8a5c30,x+ox,0.41,z+oz,scene,10);
+      fcyl(0.335,0.335,0.08,0x4a423c,x+ox,0.62,z+oz,scene,10);
+      i++;
+    }
+    BLOCKERS.push({x:x+0.3,z:z+0.3,r:0.85});
+  };
+  barrels(-55.8,-16.2); barrels(-56,-30.5); barrels(48.6,-19.8);
+  fbox(0.85,0.85,0.85,0xa9743f,-55.6,0.43,-27.8,scene);
+  const crate2 = fbox(0.7,0.7,0.7,0x8a5c30,-55.5,1.2,-27.7,scene); crate2.rotation.y = 0.4;
+  /* koyunlara çiçek taçları */
+  const crownCols = [0xff5b6a,0xffd23f,0xffffff,0x9b7bff,0xff8c42];
+  for(const s of sheeps){
+    for(let i=0;i<5;i++){
+      const a = i/5*Math.PI*2;
+      fsph(0.075,crownCols[i], 0.3+Math.cos(a)*0.17, 0.3, Math.sin(a)*0.17, s.headG);
+    }
+  }
+  /* gölete nilüferler */
+  for(const [lx,lz] of [[52.6,28.6],[55.4,31.4],[53.4,32.2]]){
+    const pad = fcyl(0.36,0.36,0.04,0x4d8a3a,lx,0.16,lz,scene,10); pad.scale.z = 0.85;
+  }
+  fsph(0.11,0xff9ec4,55.4,0.26,31.4,scene);
+  /* saman arabası */
+  const cart = new THREE.Group(); cart.position.set(48.3,0,-10.8); cart.rotation.y = 0.7; scene.add(cart);
+  fbox(2.3,0.45,1.35,0x8a5c30,0,0.85,0,cart);
+  fsph(0.85,0xd9a83c,0,1.25,0,cart,1.25,0.6,0.8);
+  for(const s of [-1,1]){
+    const w = fcyl(0.44,0.44,0.12,0x6e4526,0,0.44,s*0.72,cart,12); w.rotation.x = Math.PI/2;
+    const hd = fbox(1.5,0.08,0.08,0x6e4526,-1.8,0.55,s*0.4,cart); hd.rotation.z = 0.3;
+  }
+  BLOCKERS.push({x:48.3,z:-10.8,r:1.5});
+  /* çit bankı + çalı */
+  const bench = new THREE.Group(); bench.position.set(49.3,0,26.8); bench.rotation.y = -0.9; scene.add(bench);
+  fbox(1.9,0.1,0.5,0x8a5c30,0,0.5,0,bench);
+  fbox(1.9,0.45,0.09,0x8a5c30,0,0.85,-0.26,bench);
+  for(const s of [-1,1]) fbox(0.12,0.5,0.45,0x6e4a26,s*0.8,0.25,0,bench);
+  BLOCKERS.push({x:49.3,z:26.8,r:1.1});
+  fsph(0.55,0x3f7539,48.4,0.45,24.6,scene,1.3,0.85,1); fsph(0.45,0x4d8a3a,49.6,0.4,24.2,scene,1.2,0.8,1);
+  /* yol taşları */
+  let sseed = 4242; const srnd = ()=>{ sseed=(sseed*16807)%2147483647; return sseed/2147483647; };
+  for(let i=0;i<9;i++){
+    const st = fcyl(0.26+srnd()*0.16,0.3+srnd()*0.16,0.07,0xb5aa92,-46.8+(srnd()-0.5)*1.6,0.08,-32+i*5.2+srnd()*2,scene,9);
+    st.scale.z = 0.8;
+  }
+  /* ağaç dibi yaprak/çiçek lekeleri */
+  for(const [lx,lz] of [[-45.2,-25.2],[-47.6,-37.6],[56.8,-1.2],[46.2,8.8],[-56.2,17]]){
+    for(let i=0;i<4;i++) fsph(0.13,0xe87c2c,lx+(srnd()-0.5)*1.1,0.07,lz+(srnd()-0.5)*1.1,scene,1,0.45,1);
+  }
+}
+
 function buildFarm(){
   /* batı toprak yolu */
   fbox(3,0.06,54,0xcbb27f,-46.8,0.03,-12,scene);
@@ -1611,6 +1687,7 @@ function buildFarm(){
   }
   INTERACT.push({x:-53,z:7,r:0,label:'',act:()=>{}});
   INTERACT.pop();
+  buildHayDayDecor();
   newOrder(true);
   const h = document.getElementById('controlsHelp');
   if(h) h.innerHTML += '<br>🏡 <b>[E]</b> bina / yatak / hayvan etkileşimi · 🍞 fırın · 🧺 yem değirmeni · 🐔🥛🧶 ürünler · 📋 siparişler soldaki kartta';
