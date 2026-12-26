@@ -625,14 +625,14 @@ document.getElementById('uiToggle').onclick = ()=>{
 
 const vehicles = {
   combine:   { name:'🚜 Biçerdöver', file:'models/combine.glb',   x:-52, z:22, a:0,
-               speed:0, fuel:100, maxF:9,  maxR:-4,  accel:7,  turn:1.55, group:null,
+               speed:0, fuel:100, maxF:9,  maxR:-4,  accel:4.6, turn:1.55, brake:6.5, coast:0.85, yawResp:3.4, group:null,
                harvester:true, u0:2.70, u1:3.95, hw:2.40,
                foot:[{x0:-3.55,x1:2.94,z0:-1.55,z1:1.55},{x0:2.47,x1:4.03,z0:-2.35,z1:2.35},{x0:3.30,x1:4.03,z0:1.80,z1:2.95},{x0:3.30,x1:4.03,z0:-2.50,z1:-1.80}] },
   collector: { name:'🚚 Balya Traktörü', file:'models/collector.glb', x:-52, z:33, a:0,
-               speed:0, fuel:100, maxF:12, maxR:-5,  accel:9,  turn:1.9, group:null,
+               speed:0, fuel:100, maxF:12, maxR:-5,  accel:4.8, turn:1.9, brake:8.5, coast:0.5, yawResp:3.0, group:null,
                foot:[{x0:-1.90,x1:2.51,z0:-1.30,z1:1.25}] },
   jd:        { name:'🐲 John Deere', file:'models/combine2.glb', x:-52, z:11, a:0,
-               speed:0, fuel:100, maxF:8,  maxR:-3.5, accel:5.5, turn:1.25, group:null,
+               speed:0, fuel:100, maxF:8,  maxR:-3.5, accel:4.2, turn:1.25, brake:6.0, coast:0.95, yawResp:3.6, group:null,
                harvester:true, scale:0.68, u0:2.95, u1:4.15, hw:2.58,
                foot:[{x0:-4.76,x1:4.15,z0:-2.45,z1:2.45},{x0:4.07,x1:6.29,z0:-3.85,z1:3.85},{x0:5.30,x1:6.29,z0:3.35,z1:4.65},{x0:5.30,x1:6.29,z0:-4.08,z1:-3.35}] },
 };
@@ -642,6 +642,7 @@ function loadVehicle(key){
   loader.load(vehicles[key].file, (gltf)=>{
     const v = vehicles[key];
     const grp = new THREE.Group();
+    grp.rotation.order = 'YXZ';
     const model = gltf.scene;
     model.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=false; } });
     grp.add(model); scene.add(grp);
@@ -655,6 +656,7 @@ function loadVehicle(key){
       for(const by of [1.225, 1.775]) for(const bx of [-4.62, -3.22]) for(const bz of [-0.52, 0.52]) spots.push([bx, by, bz]);
       for(const [bx, by, bz] of spots){
         const b = makeBale();
+        b.rotation.order = 'YXZ';
         const jy = (Math.random()-0.5)*0.07;
         b.position.set(bx, by, bz);
         b.rotation.y = jy;
@@ -1087,17 +1089,29 @@ function projectTrailer(v){
   if(d>0.0001){ T.px=H.x+dx/d*T.L; T.pz=H.z+dz/d*T.L; }
   return H;
 }
-function stepTrailer(v, dt){
+function stepTrailer(v, dt, t){
   const T = v.anim && v.anim.trailer; if(!T) return;
   const H = projectTrailer(v);
   let fx=H.x-T.px, fz=H.z-T.pz;
   const fl=Math.hypot(fx,fz)||1; fx/=fl; fz/=fl;
-  let rel = Math.atan2(-fz, fx) + v.a;
-  rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-  const maxStep = 2.4*dt;
-  let dr = rel - T.rel; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
-  T.rel += clamp(dr, -maxStep, maxStep);
-  T.rel = clamp(T.rel, -(T.maxRel||0.42), (T.maxRel||0.42));
+  let relT = Math.atan2(-fz, fx) + v.a;
+  relT = Math.atan2(Math.sin(relT), Math.cos(relT));
+  const spd = v.speed||0;
+  const k = 7 + Math.min(Math.abs(spd),12)*1.0;
+  const zeta = spd < -0.2 ? 0.25 : 0.32;
+  const c = 2*zeta*Math.sqrt(k);
+  T.relVel = clamp((T.relVel||0) + ((relT - T.rel)*k - (T.relVel||0)*c)*dt, -1.6, 1.6);
+  T.rel = clamp(T.rel + T.relVel*dt, -(T.maxRel||0.42), (T.maxRel||0.42));
+  if(T.rel >= (T.maxRel||0.42) && T.relVel > 0) T.relVel = 0;
+  if(T.rel <= -(T.maxRel||0.42) && T.relVel < 0) T.relVel = 0;
+  const tt = t||0, spdF = Math.min(1, Math.abs(spd)/7);
+  const pTgt = clamp((v.accelLong||0)*0.004, -0.03, 0.03);
+  const rTgt = clamp(-(T.relVel||0)*0.045, -0.045, 0.045);
+  const yTgt = (Math.sin(tt*5.9+2.1) + Math.sin(tt*9.7)*0.6) * 0.011 * spdF;
+  const spr = (cur, vel, tgt, kk, cc)=>{ const a2=(tgt-cur)*kk - vel*cc; return [cur + vel*dt + 0, vel + a2*dt]; };
+  let r1 = spr(T.pitch||0, T.pitchV||0, pTgt, 42, 8.5); T.pitch = r1[0]; T.pitchV = r1[1];
+  let r2 = spr(T.roll||0, T.rollV||0, rTgt, 42, 8.5); T.roll = r2[0]; T.rollV = r2[1];
+  let r3 = spr(T.y||0, T.yV||0, yTgt, 55, 8); T.y = r3[0]; T.yV = r3[1];
 }
 function trailerBedCenter(v, f){
   const T = v.anim && v.anim.trailer;
@@ -1106,7 +1120,10 @@ function trailerBedCenter(v, f){
   return { x:H.x - Math.cos(phi)*T.bedDist, z:H.z - Math.sin(phi)*T.bedDist };
 }
 function syncVehicleGroup(v){
-  if(v.group){ v.group.position.x=v.x; v.group.position.z=v.z; v.group.rotation.y=-v.a; }
+  if(v.group){
+    v.group.position.set(v.x, v.bounceY||0, v.z);
+    v.group.rotation.y=-v.a; v.group.rotation.x=v.roll||0; v.group.rotation.z=v.pitch||0;
+  }
 }
 function makeRect(cx, cz, ang, hx, hz){
   return { cx, cz, ux:Math.cos(ang), uz:Math.sin(ang), wx:-Math.sin(ang), wz:Math.cos(ang), hx, hz };
@@ -1201,36 +1218,89 @@ function removeBale(i){
 }
 
 
+function ensureDriveState(v){
+  if(v.steer === undefined){
+    v.steer=0; v.yawRate=0; v.throttle=0; v.accelLong=0; v.prevSpeed=v.speed||0;
+    v.pitch=0; v.pitchV=0; v.roll=0; v.rollV=0; v.bounceY=0; v.bounceV=0;
+  }
+}
 function updateVehicle(v, isActive, dt, inp, t){
+  ensureDriveState(v);
   const f = fwdOf(v);
+  const prevSpeed = v.speed, prevA = v.a;
+  const isCollector = (v === vehicles.collector);
+  const loadF = isCollector ? (1 - (state.baleLoad||0)*0.022) : 1;
   if(isActive && state.started){
-    if(inp.fwd && v.fuel>0) v.speed += v.accel*dt*(inp.fast?1.7:1);
-    if(inp.back && v.fuel>0) v.speed -= v.accel*0.8*dt;
-    if(!inp.fwd && !inp.back) v.speed *= Math.pow(0.12, dt);       // yuvarlanma direnci
-    const maxF = v.maxF*(inp.fast?1.55:1);
+    const hasFuel = v.fuel > 0;
+    const pedalT = (inp.fwd && hasFuel) ? 1 : (inp.back && hasFuel && v.speed <= 0.25) ? -1 : 0;
+    const pRate = Math.abs(pedalT) > Math.abs(v.throttle) ? 3.0 : 5.5;
+    v.throttle += clamp(pedalT - v.throttle, -pRate*dt, pRate*dt);
+    const maxF = v.maxF*(inp.fast ? 1.35 : 1);
+    let aLong = 0;
+    if(v.throttle > 0.01){
+      const ef = clamp(1 - v.speed/(maxF*1.15), 0, 1.3);
+      aLong += v.accel * v.throttle * ef * loadF;
+    } else if(v.throttle < -0.01){
+      const ef = clamp(1 - Math.abs(v.speed)/Math.abs(v.maxR)*0.9, 0, 1);
+      aLong += v.accel * 0.55 * v.throttle * ef * loadF;
+    }
+    if(inp.back && v.speed > 0.25) aLong -= v.brake * (0.75 + 0.25*Math.abs(v.throttle));
+    if(inp.fwd && v.speed < -0.25) aLong += v.brake * 0.8 * (0.75 + 0.25*Math.abs(v.throttle));
+    aLong -= 0.010 * v.speed * Math.abs(v.speed);
+    if(Math.abs(v.throttle) < 0.05) aLong -= v.coast * Math.sign(v.speed);
+    v.speed += aLong * dt;
+    if(Math.abs(v.throttle) < 0.05 && Math.abs(v.speed) < 0.06) v.speed = 0;
     v.speed = clamp(v.speed, v.maxR, maxF);
-    const steer = (inp.right?1:0) - (inp.left?1:0);
-    const turnF = clamp(Math.abs(v.speed)/2.2, 0, 1) * Math.sign(v.speed||1);
-    v.a += steer * v.turn * turnF * dt;
-    if(Math.abs(v.speed)>0.1) v.fuel = Math.max(0, v.fuel - dt*(inp.fast?1.5:0.75));
+    const steerCmd = (inp.right?1:0) - (inp.left?1:0);
+    const sRate = steerCmd !== 0 ? 2.6 : 3.8;
+    v.steer += clamp(steerCmd - v.steer, -sRate*dt, sRate*dt);
+    const sf = clamp(v.speed/2.2, -1, 1);
+    const damp = 1/(1 + Math.abs(v.speed)*0.045);
+    const yawTarget = v.steer * v.turn * sf * damp * 1.12;
+    v.yawRate += (yawTarget - v.yawRate) * Math.min(1, dt*(v.yawResp||3.2));
+    v.a += v.yawRate * dt;
+    if(Math.abs(v.speed) > 0.1) v.fuel = Math.max(0, v.fuel - dt*(inp.fast?1.5:0.75));
   } else {
-    v.speed *= Math.pow(0.05, dt);
+    v.throttle += clamp(0 - v.throttle, -5*dt, 5*dt);
+    v.steer += clamp(0 - v.steer, -3.8*dt, 3.8*dt);
+    v.yawRate += (0 - v.yawRate) * Math.min(1, dt*3);
+    const dec = (v.coast + 0.010*Math.abs(v.speed)*Math.abs(v.speed)) * dt;
+    v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), dec);
+  }
+  if(dt > 0.0001){
+    const instA = clamp((v.speed - prevSpeed)/dt, -12, 8);
+    v.accelLong += (instA - v.accelLong) * Math.min(1, dt*5);
   }
   v.a = ((v.a%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
   v.x = clamp(v.x + f.x*v.speed*dt, -58.6, 58.6);
   v.z = clamp(v.z + f.z*v.speed*dt, -40.6, 40.6);
+  let hitBlock = false;
   for(const b of BLOCKERS){
     if(b.r!==undefined){
       const dx=v.x-b.x, dz=v.z-b.z, rr=b.r+1.15, d2=dx*dx+dz*dz;
-      if(d2<rr*rr && d2>0.0001){ const d=Math.sqrt(d2); v.x=b.x+dx/d*rr; v.z=b.z+dz/d*rr; }
+      if(d2<rr*rr && d2>0.0001){ const d=Math.sqrt(d2); v.x=b.x+dx/d*rr; v.z=b.z+dz/d*rr; hitBlock=true; }
     } else if(v.x>b.x0 && v.x<b.x1 && v.z>b.z0 && v.z<b.z1){
-      const l=v.x-b.x0, r2=b.x1-v.x, t2=v.z-b.z0, bt=b.z1-v.z, m=Math.min(l,r2,t2,bt);
+      const l=v.x-b.x0, r2=b.x1-v.x, t2=v.z-b.z0, bt0=v.z-b.z0, m=Math.min(l,r2,t2,bt0);
       if(m===l) v.x=b.x0; else if(m===r2) v.x=b.x1; else if(m===t2) v.z=b.z0; else v.z=b.z1;
+      hitBlock = true;
     }
   }
+  if(hitBlock) v.speed *= 0.35;
+  const bodyGain = isCollector ? 1 + (state.baleLoad||0)*0.045 : 1;
+  const spdF = Math.min(1, Math.abs(v.speed)/8);
+  const rough = (Math.sin(t*6.3 + v.x*0.35 + v.z*0.21) + Math.sin(t*10.7 + v.x*0.11)*0.6) * 0.5;
+  const pitchT = clamp(v.accelLong*0.0038, -0.032, 0.038) * bodyGain;
+  const rollT  = clamp(-v.yawRate*v.speed*0.0028, -0.04, 0.04) * bodyGain;
+  const yT = rough*0.016*spdF - clamp(v.accelLong*0.0012, -0.02, 0.02)*spdF;
+  const bspr = (cur, vel, tgt, kk, cc)=>{ const a2=(tgt-cur)*kk - vel*cc; const nv = vel + a2*dt; return [cur + nv*dt, nv]; };
+  let s1 = bspr(v.pitch, v.pitchV, pitchT, 46, 10); v.pitch=s1[0]; v.pitchV=s1[1];
+  let s2 = bspr(v.roll, v.rollV, rollT, 50, 10); v.roll=s2[0]; v.rollV=s2[1];
+  let s3 = bspr(v.bounceY, v.bounceV, yT, 60, 9); v.bounceY=s3[0]; v.bounceV=s3[1];
   if(v.group){
-    v.group.position.set(v.x, Math.abs(v.speed)>0.4 ? Math.sin(t*22+v.x)*0.012 : 0, v.z);
+    v.group.position.set(v.x, v.bounceY, v.z);
     v.group.rotation.y = -v.a;
+    v.group.rotation.x = v.roll;
+    v.group.rotation.z = v.pitch;
   }
   return f;
 }
@@ -2106,8 +2176,8 @@ function interactNearest(){
    Her parçanın taban transformu saklanır, grup merkezi etrafında
    Z (yan) ekseninde döndürülür; direksiyon için Y ekseni eklenir.
    ================================================================ */
-const _axZ = new THREE.Vector3(0,0,1), _axY = new THREE.Vector3(0,1,0);
-const _sv = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sq3 = new THREE.Quaternion();
+const _axZ = new THREE.Vector3(0,0,1), _axY = new THREE.Vector3(0,1,0), _axX = new THREE.Vector3(1,0,0);
+const _sv = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sq3 = new THREE.Quaternion(), _sq4 = new THREE.Quaternion(), _sq5 = new THREE.Quaternion();
 function collectParts(root, rx){
   const a = [];
   root.traverse(o=>{ if(o.isMesh && rx.test(o.name||'')) a.push(o); });
@@ -2130,15 +2200,17 @@ function makeSpinner(grp, parts, centerOverride){
   }
   return { subs, size, angle:0 };
 }
-function applySpinner(S, steerAngle, pre){
+function applySpinner(S, steerAngle, pre, extraQ){
   const qz = _sq.setFromAxisAngle(_axZ, S.angle);
   const qy = _sq2.setFromAxisAngle(_axY, steerAngle||0);
   for(const sub of S.subs){
     for(const it of sub.items){
       _sv.copy(it.bp).sub(sub.center).applyQuaternion(qz);
       if(steerAngle) _sv.applyQuaternion(qy);
+      if(extraQ) _sv.applyQuaternion(extraQ);
       it.m.position.copy(sub.center).add(_sv);
       it.m.quaternion.copy(qy).multiply(qz).multiply(it.bq);
+      if(extraQ) it.m.quaternion.premultiply(extraQ);
       if(pre){
         _sv.copy(it.m.position).sub(pre.center).applyQuaternion(pre.q);
         it.m.position.copy(pre.center).add(_sv);
@@ -2204,18 +2276,23 @@ function animateVehicle(v, dt, t, steerIn){
   const A = v.anim; if(!A) return;
   const sp = v.speed;
   const si = (state.active===v.key) ? (steerIn||0) : 0;
-  v.steerVis = (v.steerVis||0) + (si - (v.steerVis||0))*Math.min(1, dt*7);
+  v.steerVis = v.steer||0;
   if(A.trailer){
     const T = A.trailer;
-    _sq3.setFromAxisAngle(_axY, T.rel);
-    applySpinner(T.S, T.rel);
+    const pitch = T.pitch||0, roll = T.roll||0;
+    _sq4.setFromAxisAngle(_axZ, pitch).multiply(_sq5.setFromAxisAngle(_axX, roll));
+    _sq3.setFromAxisAngle(_axY, T.rel).multiply(_sq4);
+    applySpinner(T.S, T.rel, null, _sq4);
     if(v.loadBales){
-      const cr=Math.cos(T.rel), sr=Math.sin(T.rel), hx=T.hitch.x, hz=T.hitch.z;
+      const cr=Math.cos(T.rel), sr=Math.sin(T.rel), cp=Math.cos(pitch), spn=Math.sin(pitch), crl=Math.cos(roll), srl=Math.sin(roll);
+      const hx=T.hitch.x, hz=T.hitch.z;
       for(const b of v.loadBales){
         const base = b.userData.base; if(!base) continue;
-        const dx=base.x-hx, dz=base.z-hz;
-        b.position.set(hx + dx*cr + dz*sr, base.y, hz - dx*sr + dz*cr);
-        b.rotation.y = (b.userData.yaw||0) + T.rel;
+        const dx=base.x-hx, dy=base.y-(T.hitch.y||0), dz=base.z-hz;
+        const y1=dy*crl - dz*srl, z1=dy*srl + dz*crl;
+        const x2=dx*cp - y1*spn, y2=dx*spn + y1*cp;
+        b.position.set(hx + x2*cr + z1*sr, (T.hitch.y||0) + y2 + (T.y||0), hz - x2*sr + z1*cr);
+        b.rotation.set(roll, (b.userData.yaw||0) + T.rel, pitch);
       }
     }
   }
@@ -2244,7 +2321,7 @@ function animate(){
   updateVehicle(vehicles.combine,   state.active==='combine',   dt, inp, t);
   updateVehicle(vehicles.collector, state.active==='collector', dt, inp, t);
   updateVehicle(vehicles.jd,        state.active==='jd',        dt, inp, t);
-  stepTrailer(vehicles.collector, dt);
+  stepTrailer(vehicles.collector, dt, t);
   resolveVehicleCollisions();
   if(vehiclesOverlap(avPrev)){
     avPrev.x=prevPose.x; avPrev.z=prevPose.z; avPrev.a=prevPose.a; avPrev.speed=0;
