@@ -224,7 +224,7 @@
 } }
 </script>
 
-<script>try{if(location.search.indexOf('v=v4h')<0)location.replace(location.pathname+'?v=v4h'+location.hash);}catch(e){}</script>
+<script>try{if(location.search.indexOf('v=v4i')<0)location.replace(location.pathname+'?v=v4i'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1353,12 +1353,33 @@ const SHOP_ITEMS = [
   { id:'apple-orchard', name:'🍎 Elma Bahçe Öbeği', file:'models/apple-orchard-v4.glb' },
   { id:'wheat-clump', name:'🌾 Buğday Demeti', file:'models/wheat-clump-v4.glb' },
   { id:'corn-clump', name:'🌽 Mısır Demeti', file:'models/corn-clump-v4.glb' },
+  { id:'apple-ai-a', name:'🍎 AI Elma Ağacı (geniş)', file:'models/apple-ai-a.png', billboard:true, h:4.2 },
+  { id:'apple-ai-b', name:'🍎 AI Elma Ağacı (uzun)', file:'models/apple-ai-b.png', billboard:true, h:5.4 },
 ];
 const shopTemplates = {};
 const placedGroup = new THREE.Group(); scene.add(placedGroup);
 let placing = null;
 for(const it of SHOP_ITEMS){
+  if(it.billboard) continue;
   new GLTFLoader().load(it.file, (g)=>{ shopTemplates[it.id]=g.scene; }, undefined, (e)=>console.warn('Mağaza modeli yüklenemedi:', it.file, e));
+}
+/* AI ağaçları: çapraz kart (billboard) eşyalar */
+const shopTextures = {};
+for(const it of SHOP_ITEMS){
+  if(!it.billboard) continue;
+  new THREE.TextureLoader().load(it.file, (t)=>{
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    shopTextures[it.id] = { tex:t, aspect:(t.image.width/Math.max(1,t.image.height)) || 1 };
+  }, undefined, (e)=>console.warn('Mağaza dokusu yüklenemedi:', it.file, e));
+}
+function buildBillboardItem(it, ent){
+  const h = it.h || 4.2, w = h * ent.aspect;
+  const g1 = new THREE.PlaneGeometry(w, h); g1.translate(0, h/2, 0);
+  const g2 = g1.clone(); g2.rotateY(Math.PI/2);
+  const mat = new THREE.MeshStandardMaterial({ map:ent.tex, alphaTest:0.45, side:THREE.DoubleSide, roughness:0.85 });
+  const grp = new THREE.Group();
+  grp.add(new THREE.Mesh(mergeGeometries([g1,g2]), mat));
+  return grp;
 }
 function buildShopList(){
   const el=$('shopList'); if(!el) return; el.innerHTML='';
@@ -1370,10 +1391,17 @@ function buildShopList(){
   }
 }
 function startPlacement(it){
-  const tpl = shopTemplates[it.id];
-  if(!tpl){ toast('⏳ Model yükleniyor…', 1500); return; }
+  let ghost;
+  if(it.billboard){
+    const ent = shopTextures[it.id];
+    if(!ent){ toast('⏳ Model yükleniyor…', 1500); return; }
+    ghost = buildBillboardItem(it, ent);
+  } else {
+    const tpl = shopTemplates[it.id];
+    if(!tpl){ toast('⏳ Model yükleniyor…', 1500); return; }
+    ghost = tpl.clone(true);
+  }
   cancelPlacement();
-  const ghost = tpl.clone(true);
   ghost.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); o.material.transparent=true; o.material.opacity=0.55; } });
   ghost.position.set(playerPos.x+2, 0, playerPos.z);
   scene.add(ghost);
