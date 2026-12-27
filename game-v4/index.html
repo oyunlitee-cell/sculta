@@ -224,7 +224,7 @@
 } }
 </script>
 
-<script>try{if(location.search.indexOf('v=v4i')<0)location.replace(location.pathname+'?v=v4i'+location.hash);}catch(e){}</script>
+<script>try{if(location.search.indexOf('v=v4j')<0)location.replace(location.pathname+'?v=v4j'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1379,6 +1379,7 @@ function buildBillboardItem(it, ent){
   const mat = new THREE.MeshStandardMaterial({ map:ent.tex, alphaTest:0.45, side:THREE.DoubleSide, roughness:0.85 });
   const grp = new THREE.Group();
   grp.add(new THREE.Mesh(mergeGeometries([g1,g2]), mat));
+  grp.rotation.y = Math.PI/4; // izometrik kameraya dönük (çapraz ezik görünmesin)
   return grp;
 }
 function buildShopList(){
