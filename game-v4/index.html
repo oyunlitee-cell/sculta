@@ -193,7 +193,7 @@
     <p><b>1.</b> Kırmızı <b>biçerdöverle</b> biç: batıda <b>buğday</b> (tanka dolar), doğuda <b>mısır</b> (koçanlar birikir). Dolunca batıdaki <b>DEPO</b>'ya gidip ikisini de sat.</p>
     <p><b>2.</b> Biçerdöverin arkasında kalan saman şeritlerinden oluşan <b>balyaları</b>, mavi <b>traktörle</b> topla.</p>
     <p><b>3.</b> Balyalari de DEPO'ya götürüp sat, servet yap! ⛽ Yakıt biterse DEPO'da dolum yap.</p>
-    <p><b>4.</b> 🚶 <b>E</b> ile araçtan in/bin, haritada özgürce yürü. 🛒 Mağaza'dan bedava ağaç alıp boş araziye (batı, araçların arkası) yerleştir.</p>
+    <p><b>4.</b> 🛰️ <b>E</b> ile araçtan in → serbest görünüm: fareyle sürükleyerek haritada gez, tekerlekle yakınlaş. Araca tıklayarak tekrar bin. 🛒 Mağaza'dan bedava eşya alıp boş araziye yerleştir.</p>
     <div class="keys">
       <b>W A S D / ←↑→↓</b><span>Aracı sür ve yönlendir</span>
       <b>Shift</b><span>Hızlı sür</span>
@@ -224,7 +224,7 @@
 } }
 </script>
 
-<script>try{if(location.search.indexOf('v=v4c')<0)location.replace(location.pathname+'?v=v4c'+location.hash);}catch(e){}</script>
+<script>try{if(location.search.indexOf('v=v4d')<0)location.replace(location.pathname+'?v=v4d'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1270,25 +1270,19 @@ function setActive(k){
   if(was!==k){ sfxSwitch(); toast(vehicles[k].name+' kontrolde', 1400); }
 }
 function enterVehicle(k){ setActive(k); }
+const freeCam = { x:-52, z:22 }; // araçtan inince fareyle gezilen serbest kamera merkezi
 function exitVehicle(){
   const v = vehicles[state.active];
   v.speed = 0;
-  const side = localToWorldXZ(v, 0, 2.1);
-  playerPos.x = clamp(side.x,-58.6,58.6); playerPos.z = clamp(side.z,-40.6,40.6);
-  playerPos.a = v.a;
   state.mode='foot';
-  playerGroup.visible = true;
-  playerGroup.position.set(playerPos.x, 0, playerPos.z);
-  playerGroup.rotation.y = -playerPos.a;
-  toast('🚶 Yaya modu — WASD ile yürü, araca binmek için yaklaş ve E\'ye bas', 2600);
+  freeCam.x = v.x; freeCam.z = v.z;
+  camTarget.x = v.x; camTarget.z = v.z;
+  toast('🛰️ Serbest görünüm — fareyle sürükleyerek gez, araca binmek için tıkla veya E', 2800);
 }
 function toggleFootE(){
   if(!state.started) return;
   if(state.mode==='vehicle'){ exitVehicle(); return; }
-  let best=null, bd=1e9;
-  for(const k of ['combine','collector','jd']){ const v=vehicles[k]; const d=Math.hypot(v.x-playerPos.x, v.z-playerPos.z); if(d<bd){ bd=d; best=k; } }
-  if(best && bd<4.2) enterVehicle(best);
-  else toast('🚜 Binmek için bir araca yaklaş', 1600);
+  enterVehicle(state.active);
 }
 function switchVehicle(){
   const order = ['combine','collector','jd'];
@@ -1304,14 +1298,37 @@ function setNDC(e){
   const r = renderer.domElement.getBoundingClientRect();
   mouseNDC.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
 }
-renderer.domElement.addEventListener('pointermove', setNDC);
+let camDrag = null;
+renderer.domElement.addEventListener('pointermove', (e)=>{
+  setNDC(e);
+  if(camDrag && (e.buttons&1)){
+    if(!camDrag.started && Math.hypot(e.clientX-downX, e.clientY-downY)>5) camDrag.started=true;
+    if(camDrag.started){
+      const g = groundPoint();
+      if(g){
+        freeCam.x = clamp(camDrag.tx - (g.x-camDrag.gx), -60, 60);
+        freeCam.z = clamp(camDrag.tz - (g.z-camDrag.gz), -42, 42);
+      }
+    }
+  }
+});
 function groundPoint(){
   raycaster.setFromCamera(mouseNDC, camera);
   return raycaster.ray.intersectPlane(groundPlane, _gp) ? _gp : null;
 }
 let downX=0, downY=0, downT=0;
-renderer.domElement.addEventListener('pointerdown', (e)=>{ downX=e.clientX; downY=e.clientY; downT=performance.now(); });
+renderer.domElement.addEventListener('pointerdown', (e)=>{
+  downX=e.clientX; downY=e.clientY; downT=performance.now();
+  camDrag = null;
+  if(state.mode==='foot' && !placing && e.button===0){
+    setNDC(e);
+    const g = groundPoint();
+    if(g) camDrag = { gx:g.x, gz:g.z, tx:freeCam.x, tz:freeCam.z, started:false };
+  }
+});
 renderer.domElement.addEventListener('pointerup', (e)=>{
+  const wasDrag = camDrag && camDrag.started; camDrag = null;
+  if(wasDrag) return;
   if(Math.hypot(e.clientX-downX, e.clientY-downY)>6 || performance.now()-downT>450) return;
   setNDC(e);
   if(placing){ updateGhost(); placeCurrent(); return; }
@@ -1325,9 +1342,7 @@ renderer.domElement.addEventListener('pointerup', (e)=>{
   if(state.mode==='vehicle'){
     if(key===state.active) exitVehicle(); else setActive(key);
   } else {
-    const v=vehicles[key];
-    if(Math.hypot(v.x-playerPos.x, v.z-playerPos.z)<4.2) enterVehicle(key);
-    else toast('🚜 Araç uzakta — yanına yürü (E ile bin)', 1800);
+    enterVehicle(key);
   }
 });
 renderer.domElement.addEventListener('contextmenu', (e)=>{ if(placing){ e.preventDefault(); cancelPlacement(); } });
@@ -1691,10 +1706,6 @@ function drawMinimap(){
     mm.fillStyle = k==='combine' ? '#e0241c' : k==='jd' ? '#59b83a' : '#2456d8'; mm.fill();
     if(state.active===k){ mm.strokeStyle='#fff'; mm.lineWidth=2; mm.stroke(); }
   }
-  if(state.mode==='foot'){
-    mm.beginPath(); mm.arc((playerPos.x+60)*sx,(playerPos.z+42)*sz,4,0,7);
-    mm.fillStyle='#ffffff'; mm.fill(); mm.strokeStyle='#222'; mm.lineWidth=1.6; mm.stroke();
-  }
 }
 let lastHud = '';
 function updateHUD(){
@@ -1704,7 +1715,7 @@ function updateHUD(){
   const key = [state.active, state.tank.toFixed(1), state.corn, v.fuel.toFixed(0), state.baleLoad,
                state.money, state.grainSold.toFixed(1), state.balesSold, pct].join('|');
   if(key===lastHud) return; lastHud=key;
-  $('vehicleName').textContent = state.mode==='foot' ? '🚶 Çiftçi (yaya)' : v.name;
+  $('vehicleName').textContent = state.mode==='foot' ? '🛰️ Serbest Görünüm' : v.name;
   $('tankVal').textContent = `${state.tank.toFixed(1)} / ${TANK_CAP} t`;
   $('tankBar').style.width = (state.tank/TANK_CAP*100)+'%';
   $('cornVal').textContent = `${state.corn} / ${CORN_CAP} 🌽`;
@@ -1721,7 +1732,7 @@ function updateHUD(){
   const cv = vehicles[state.active];
   let hint;
   if(!state.started) hint='🚜 Başlamak için butona bas';
-  else if(state.mode==='foot') hint='🚶 Yürü: WASD · Araca bin: E (araç yanında)';
+  else if(state.mode==='foot') hint='🛰️ Fareyle sürükleyerek gez · Araca bin: tıkla veya E';
   else if(state.won) hint='🏆 Hasat bitti!';
   else if(cv.fuel<=0) hint='⛽ Yakıt bitti — DEPO’ya git';
   else if(cv.fuel<20) hint='⚠️ Yakıt azaldı — DEPO’ya uğra';
@@ -1760,6 +1771,7 @@ function resetGame(){
     vehicles.collector.loadBales.forEach(s=>s.visible=false);
   state.active='combine'; lastHud='';
   state.mode='vehicle';
+  freeCam.x=-52; freeCam.z=22;
   if(playerGroup) playerGroup.visible=false;
   playerPos.x=-52; playerPos.z=26; playerPos.a=0;
   if(placing) cancelPlacement();
@@ -2603,7 +2615,6 @@ function animate(){
     avPrev.x=prevPose.x; avPrev.z=prevPose.z; avPrev.a=prevPose.a; avPrev.speed=0;
     syncVehicleGroup(avPrev); projectTrailer(vehicles.collector);
   }
-  if(state.mode==='foot' && state.started) updatePlayer(dt, inp, t);
   if(state.mode==='vehicle' && state.active==='jd') harvestLogic(vehicles.jd, fwdOf(vehicles.jd), dt);
   else if(state.mode==='vehicle') harvestLogic(vehicles.combine, fwdOf(vehicles.combine), dt);
   updateAudio(dt);
@@ -2644,10 +2655,13 @@ function animate(){
   /* kamera: izometrik, aktif aracı takip eder */
   let tx, tz;
   if(!state.started){ tx = Math.cos(t*0.07)*22; tz = Math.sin(t*0.07)*16; }
-  else if(state.mode==='foot'){ tx = playerPos.x; tz = playerPos.z; }
+  else if(state.mode==='foot'){ tx = freeCam.x; tz = freeCam.z; }
   else { tx = av.x; tz = av.z; }
-  camTarget.x += (tx-camTarget.x)*Math.min(1,dt*4);
-  camTarget.z += (tz-camTarget.z)*Math.min(1,dt*4);
+  if(state.mode==='foot' && camDrag && camDrag.started){ camTarget.x=freeCam.x; camTarget.z=freeCam.z; }
+  else {
+    camTarget.x += (tx-camTarget.x)*Math.min(1,dt*4);
+    camTarget.z += (tz-camTarget.z)*Math.min(1,dt*4);
+  }
   camera.position.set(camTarget.x+42, 42, camTarget.z+42);
   camera.lookAt(camTarget.x, 0, camTarget.z);
 
