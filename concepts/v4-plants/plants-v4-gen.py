@@ -142,21 +142,20 @@ def build_wheat(clump=False):
     return "\n".join(L)+"\n"
 
 # ================================================================ MISIR KOÇANI (ortak)
-def emit_cob(L, parts, B, az_deg, tilt_deg, pre):
+def emit_cob(L, parts, B, az_deg, tilt_deg, pre, around=10, rows_n=9, kr=0.0135, ksegs=6, krings=4, ksz=1.35, row0=0.05, rowstep=0.032, kradius=0.047, husk_offs=(-40,-14,14,40), core_prof=None):
     """Koçanı B noktasından az_deg azimuth, tilt_deg yatışla üretir."""
     def part(name, expr, m):
         L.append(f"{name} = {expr} | {m}"); parts.append((name,m))
     chain = f" | rot(0, {n(tilt_deg)}, 0) | rot(0, 0, {n(az_deg)}) | move({n(B[0])}, {n(B[1])}, {n(B[2])})"
-    prof="[(0,0),(0.038,0.02),(0.050,0.10),(0.052,0.22),(0.040,0.32),(0,0.37)]"
+    prof=core_prof or "[(0,0),(0.038,0.02),(0.050,0.10),(0.052,0.22),(0.040,0.32),(0,0.37)]"
     part(pre+"core", f"revolve({prof}, segs=10)"+chain, C_KERN2)
     if not any(p[0]=="ckernel" for p in parts):
-        L.append("ckernel = sphere(0.0135, segs=6, rings=4) | scale(1, 1, 1.35)")
-    rows=[0.05+i*0.032 for i in range(9)]
-    around=10
+        L.append(f"ckernel = sphere({n(kr)}, segs={ksegs}, rings={krings}) | scale(1, 1, {n(ksz)})")
+    rows=[row0+i*rowstep for i in range(rows_n)]
     for ri,t in enumerate(rows):
         for ci in range(around):
             th=2*math.pi*(ci+0.5*(ri%2))/around
-            r=0.047
+            r=kradius
             kx,ky=r*math.cos(th), r*math.sin(th)
             nm=f"{pre}k{ri}_{ci}"
             L.append(f"{nm} = ckernel | move({n(kx)}, {n(ky)}, {n(t)}){chain} | {C_KERN1 if (ri+ci)%2==0 else C_KERN2}")
@@ -165,7 +164,7 @@ def emit_cob(L, parts, B, az_deg, tilt_deg, pre):
     # ipek (silk) ucu
     part(pre+"silk", f"cone(0.020, 0.004, 0.085, segs=7) | move(0, 0, {n(0.35)})"+chain, C_SILK)
     # kavuz yaprakları (husk): koçan eksenine sarılır, uçları hafif açılır (lokal çerçeve + zincir)
-    for i,off in enumerate((-40,-14,14,40)):
+    for i,off in enumerate(husk_offs):
         lo=math.radians(off)
         hb=(0.015*math.cos(lo), 0.015*math.sin(lo), -0.05)
         part(f"{pre}husk{i+1}", sheet_str(leaf_grid(hb,off,0.082,(0.06,0.17),(0.22,0.30),10))+chain, C_HUSK)
@@ -212,6 +211,61 @@ def build_cob():
     L.append('del("ckernel")')
     return "\n".join(L)+"\n"
 
+
+# ================================================================ TARLA VARYANTLARI (hafif)
+def build_wheat_field():
+    L=["# v4 TARLA buğdayı (hafif, instancing için): tombul tane, 2 yaprak, kılçıksız. Boy ~1.09 m.\n"]
+    parts=[]
+    def part(name, expr, m):
+        L.append(f"{name} = {expr} | {m}"); parts.append((name,m))
+    st=[(0.00,0.000,0.017),(0.30,0.003,0.013),(0.62,0.008,0.010),(0.86,0.014,0.008)]
+    seg=6; prof=[]
+    for (z,cx,r) in st:
+        pts=", ".join(f"({f4(cx+r*math.cos(2*math.pi*i/seg))}, {f4(r*math.sin(2*math.pi*i/seg))})" for i in range(seg))
+        prof.append(f"({f4(z)}, [{pts}])")
+    part("w_stem", "loft([\n    " + ",\n    ".join(prof) + "\n  ]) | smooth(20)", W_STEM)
+    part("w_leaf1", sheet_str(leaf_grid((0,0,0.18),30,0.055,(0.16,0.12),(0.36,-0.05),20)), W_LEAF)
+    part("w_leaf2", sheet_str(leaf_grid((0.004,0,0.45),160,0.050,(0.15,0.11),(0.33,-0.02),-20)), W_LEAF2)
+    part("w_rachis", "cone(0.008, 0.0035, 0.27, segs=6) | move(0, 0, 0.135) | rot(0, 12, 0) | move(0.014, 0, 0.83)", W_NODE)
+    L.append("wgrainf = revolve([(0,0),(0.010,0.004),(0.016,0.016),(0.015,0.034),(0.008,0.048),(0,0.056)], segs=6)")
+    tilt=math.radians(12)
+    for k in range(6):
+        s_dist=-0.01+k*0.034
+        frac=k/5
+        px=0.014+math.sin(tilt)*s_dist; pz=0.83+math.cos(tilt)*s_dist
+        sc=1.05-0.30*frac
+        gang=40-12*frac
+        for j,sgn in enumerate((1,-1)):
+            nm=f"w_grain{k+1}{'a' if j==0 else 'b'}"
+            L.append(f"{nm} = wgrainf | scale({n(sc)}, {n(sc)}, {n(sc)}) | rot(0, {n(12+sgn*gang)}, 0) | move({n(px)}, {n(sgn*0.009)}, {n(pz)}) | {W_GRAIN if (k+j)%2==0 else W_GRAIN2}")
+    ex=0.014+math.sin(tilt)*0.20; ez=0.83+math.cos(tilt)*0.20
+    for j,sgn in enumerate((1,-1)):
+        nm=f"w_tip{'a' if j==0 else 'b'}"
+        L.append(f"{nm} = wgrainf | scale(0.7, 0.7, 0.7) | rot(0, {n(12+sgn*14)}, 0) | move({n(ex)}, {n(sgn*0.005)}, {n(ez)}) | {W_GRAIN}")
+    L.append('del("wgrainf")')
+    return "\n".join(L)+"\n"
+
+def build_corn_field():
+    L=["# v4 TARLA mısırı (hafif, instancing için): 1 bitki, iri 48 tane, 2 kavuz. Boy ~2.4 m.\n"]
+    parts=[]
+    def part(name, expr, m):
+        L.append(f"{name} = {expr} | {m}"); parts.append((name,m))
+    part("c_stalk", "cyl(0.040, 2.0, segs=7) | move(0, 0, 1.0)", C_STALK)
+    for i,zz in enumerate([0.7,1.3]):
+        part(f"c_node{i+1}", f"cyl(0.047, 0.05, segs=7) | move(0, 0, {n(zz)})", C_NODE)
+    for i,(zz,az) in enumerate([(0.60,15),(1.00,95),(1.40,185),(1.75,275)]):
+        part(f"c_leaf{i+1}", sheet_str(leaf_grid((0,0,zz),az,0.105,(0.40,0.32),(0.95,-0.45),18 if i%2 else -18)), C_LEAF if i%2==0 else C_LEAF2)
+    azr=math.radians(40)
+    B=(0.03*math.cos(azr), 0.03*math.sin(azr), 1.0)
+    emit_cob(L, parts, B, 40, 38, "cob_", around=8, rows_n=6, kr=0.020, ksegs=5, krings=3, ksz=1.3,
+             row0=0.06, rowstep=0.045, kradius=0.047, husk_offs=(-18,18),
+             core_prof="[(0,0),(0.036,0.02),(0.046,0.10),(0.047,0.22),(0.036,0.30),(0,0.34)]")
+    part("c_tas0", "cone(0.016, 0.002, 0.32, segs=5) | move(0, 0, 2.16)", C_TASS)
+    for i,(az,tilt,ln) in enumerate([(30,36,0.22),(120,40,0.24),(210,34,0.21),(300,38,0.23)]):
+        part(f"c_tas{i+1}", f"cone(0.011, 0.0015, {n(ln)}, segs=4) | move(0, 0, {n(ln/2)}) | rot(0, {tilt}, 0) | rot(0, 0, {az}) | move(0, 0, 2.02)", C_TASS)
+    L.append('del("ckernel")')
+    return "\n".join(L)+"\n"
+
 if __name__ == "__main__":
     files = {
         "wheat-v4.sculta": build_wheat(False),
@@ -219,6 +273,8 @@ if __name__ == "__main__":
         "corn-v4.sculta": build_corn(False),
         "corn-clump-v4.sculta": build_corn(True),
         "corn-cob-v4.sculta": build_cob(),
+        "wheat-field-v4.sculta": build_wheat_field(),
+        "corn-field-v4.sculta": build_corn_field(),
     }
     for fname, text in files.items():
         with open(os.path.join(HERE, fname), "w", encoding="utf-8") as fh:
