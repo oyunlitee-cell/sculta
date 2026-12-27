@@ -1,4 +1,4 @@
-# Elma agaci - Blender 5.3 bpy scripti v3.1 (referans: tek kubbe tac, yuzeyde elmalar, flare kok)
+# Elma agaci - Blender 5.3 bpy scripti v3.2 (referans: tek kubbe tac, yuzeyde elmalar, flare kok)
 # Calistirma: Betik sekmesi > New > bu kodun tamami yapistir > Betik Calistir (play)
 # Sonuc: apple-tree-blender.glb Masaustu/Desktop klasorune cikar
 import bpy, math, os, random
@@ -110,6 +110,7 @@ def add_apple(pos, r):
 
 bpy.context.view_layer.update()
 depsgraph = bpy.context.evaluated_depsgraph_get()
+canopy_eval = canopy.evaluated_get(depsgraph)
 apple_dirs = [d for _pos, _br, d in bumps]
 random.shuffle(apple_dirs)
 points = []
@@ -117,12 +118,17 @@ for d in apple_dirs:
     if len(points) >= 44:
         break
     origin = CENTER + d * 5.0
-    try:  # Blender 4.x/5.x: scene.ray_cast(depsgraph, ...)
-        hit, loc, normal, _idx = bpy.context.scene.ray_cast(
-            depsgraph, origin, -d, distance=12.0)
-    except Exception:  # eski API
-        hit, loc, normal, _idx = depsgraph.ray_cast(origin, -d, distance=12.0)
-    if not hit or loc.z < 1.18:
+    loc = None
+    normal = d
+    try:
+        hit, loc2, normal2, _idx = canopy_eval.ray_cast(origin, -d, distance=12.0)
+        if hit:
+            loc, normal = loc2, normal2
+    except Exception:
+        pass
+    if loc is None:  # yedek: elipsoid yuzeyi
+        loc = CENTER + Vector((d.x * RADII.x, d.y * RADII.y, d.z * RADII.z)) * 1.05
+    if loc.z < 1.18:
         continue
     points.append((loc, normal))
 for loc, normal in points:
