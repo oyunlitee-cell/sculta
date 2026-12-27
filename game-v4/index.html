@@ -209,7 +209,7 @@
 } }
 </script>
 
-<script>try{if(location.search.indexOf('v=v4a')<0)location.replace(location.pathname+'?v=v4a'+location.hash);}catch(e){}</script>
+<script>try{if(location.search.indexOf('v=v4b')<0)location.replace(location.pathname+'?v=v4b'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -809,8 +809,8 @@ function loadFieldWheat(){
       for(const p of parts){
         if(['wheat_grain_v4','wheat_grain2_v4','wheat_stem_v4'].includes(p.mat.name)){
           p.mat = p.mat.clone();
-          p.mat.emissive = new THREE.Color(0x8a6414);
-          p.mat.emissiveIntensity = 0.28;
+          p.mat.emissive = new THREE.Color(0x9c7320);
+          p.mat.emissiveIntensity = 0.5;
         }
       }
       const coarse = innerWidth < 700 || /Mobi|Android/i.test(navigator.userAgent);
@@ -827,7 +827,7 @@ function loadFieldWheat(){
             z: cz + oz + (Math.random()-0.5)*0.45,
             rot: Math.random()*Math.PI*2,
             tilt: (Math.random()-0.5)*0.13,
-            sc: 0.95 + Math.random()*0.30,
+            sc: 1.08 + Math.random()*0.35,
             sy: 0.94 + Math.random()*0.14,
           };
           rec.x = Math.max(cx-TILE/2+0.18, Math.min(cx+TILE/2-0.18, rec.x));
@@ -974,7 +974,7 @@ function loadCardWheat(){
     const coarse = innerWidth < 700 || /Mobi|Android/i.test(navigator.userAgent);
     const step = coarse ? 0.45 : 0.3;
     const recs = [], byTile = new Map();
-    for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=FIELD.c1;c++){
+    for(let r=FIELD.r0;r<=FIELD.r1;r++) for(let c=FIELD.c0;c<=WHEAT_TILE_MAX;c++){
       const cx = -WORLD_W/2 + (c+0.5)*TILE;
       const cz = -WORLD_D/2 + (r+0.5)*TILE;
       const idxs = [];
@@ -1026,7 +1026,7 @@ function restoreCardWheat(){
   cardWheat.recs.forEach((_,i)=>cardWheat.applyRec(i, false));
   cardWheat.mesh.instanceMatrix.needsUpdate = true;
 }
-// v4: kart buğdayı yok (saf 3D instancing)
+loadCardWheat();
 
 /* ================================================================
    SES (WebAudio — başlat butonuyla açılır)
@@ -1365,8 +1365,10 @@ function harvestLogic(v, f, dt){
       }
     }
   };
+  testSys(cardWheat);
   testSys(fieldWheat);
   testSys(fieldCorn);
+  if(cardWheat) cardWheat.mesh.instanceMatrix.needsUpdate=true;
   if(cutAny){
     cuttingNoise();
     state.threshT = 0.6; // harman gürültüsü canlı tutulur (updateAudio)

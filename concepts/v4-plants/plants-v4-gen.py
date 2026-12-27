@@ -224,25 +224,29 @@ def build_wheat_field():
         pts=", ".join(f"({f4(cx+r*math.cos(2*math.pi*i/seg))}, {f4(r*math.sin(2*math.pi*i/seg))})" for i in range(seg))
         prof.append(f"({f4(z)}, [{pts}])")
     part("w_stem", "loft([\n    " + ",\n    ".join(prof) + "\n  ]) | smooth(20)", W_STEM)
-    part("w_leaf1", sheet_str(leaf_grid((0,0,0.18),30,0.055,(0.16,0.12),(0.36,-0.05),20)), W_LEAF)
-    part("w_leaf2", sheet_str(leaf_grid((0.004,0,0.45),160,0.050,(0.15,0.11),(0.33,-0.02),-20)), W_LEAF2)
-    part("w_rachis", "cone(0.008, 0.0035, 0.27, segs=6) | move(0, 0, 0.135) | rot(0, 12, 0) | move(0.014, 0, 0.83)", W_NODE)
-    L.append("wgrainf = revolve([(0,0),(0.010,0.004),(0.016,0.016),(0.015,0.034),(0.008,0.048),(0,0.056)], segs=6)")
+    part("w_leaf1", sheet_str(leaf_grid((0,0,0.18),30,0.065,(0.17,0.13),(0.38,-0.06),20)), W_LEAF)
+    part("w_leaf2", sheet_str(leaf_grid((0.004,0,0.45),160,0.058,(0.16,0.12),(0.35,-0.02),-20)), W_LEAF2)
+    part("w_rachis", "cone(0.009, 0.004, 0.32, segs=6) | move(0, 0, 0.16) | rot(0, 12, 0) | move(0.014, 0, 0.83)", W_NODE)
+    L.append("wgrainf = revolve([(0,0),(0.012,0.005),(0.019,0.019),(0.018,0.040),(0.010,0.056),(0,0.064)], segs=6)")
+    L.append("wawnf = cone(0.0022, 0.0003, 0.11, segs=4) | move(0, 0, 0.055)")
     tilt=math.radians(12)
-    for k in range(6):
-        s_dist=-0.01+k*0.034
-        frac=k/5
+    for k in range(8):
+        s_dist=-0.01+k*0.032
+        frac=k/7
         px=0.014+math.sin(tilt)*s_dist; pz=0.83+math.cos(tilt)*s_dist
-        sc=1.05-0.30*frac
-        gang=40-12*frac
+        sc=1.15-0.35*frac
+        gang=42-14*frac
         for j,sgn in enumerate((1,-1)):
             nm=f"w_grain{k+1}{'a' if j==0 else 'b'}"
-            L.append(f"{nm} = wgrainf | scale({n(sc)}, {n(sc)}, {n(sc)}) | rot(0, {n(12+sgn*gang)}, 0) | move({n(px)}, {n(sgn*0.009)}, {n(pz)}) | {W_GRAIN if (k+j)%2==0 else W_GRAIN2}")
-    ex=0.014+math.sin(tilt)*0.20; ez=0.83+math.cos(tilt)*0.20
+            L.append(f"{nm} = wgrainf | scale({n(sc)}, {n(sc)}, {n(sc)}) | rot(0, {n(12+sgn*gang)}, 0) | move({n(px)}, {n(sgn*0.010)}, {n(pz)}) | {W_GRAIN if (k+j)%2==0 else W_GRAIN2}")
+        if k>=1:
+            aa=12+(16 if k%2 else -16)
+            L.append(f"w_awn{k+1} = wawnf | scale(1, 1, {n(0.9+0.3*frac)}) | rot(0, {n(aa)}, 0) | move({n(px)}, 0, {n(pz+0.035)}) | {W_AWN}")
+    ex=0.014+math.sin(tilt)*0.25; ez=0.83+math.cos(tilt)*0.25
     for j,sgn in enumerate((1,-1)):
         nm=f"w_tip{'a' if j==0 else 'b'}"
-        L.append(f"{nm} = wgrainf | scale(0.7, 0.7, 0.7) | rot(0, {n(12+sgn*14)}, 0) | move({n(ex)}, {n(sgn*0.005)}, {n(ez)}) | {W_GRAIN}")
-    L.append('del("wgrainf")')
+        L.append(f"{nm} = wgrainf | scale(0.8, 0.8, 0.8) | rot(0, {n(12+sgn*14)}, 0) | move({n(ex)}, {n(sgn*0.005)}, {n(ez)}) | {W_GRAIN}")
+    L.append('del("wgrainf")'); L.append('del("wawnf")')
     return "\n".join(L)+"\n"
 
 def build_corn_field():
