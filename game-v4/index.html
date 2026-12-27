@@ -186,24 +186,6 @@
   <button id="zoomIn">+</button><button id="zoomOut">−</button>
 </div>
 
-<div class="overlay" id="startOverlay">
-  <div class="panel">
-    <h1>🌾 Hasat Zamanı</h1>
-    <h2>İzometrik Tarım Oyunu — 3D araçlar Sculta ile üretildi</h2>
-    <p><b>1.</b> Kırmızı <b>biçerdöverle</b> biç: batıda <b>buğday</b> (tanka dolar), doğuda <b>mısır</b> (koçanlar birikir). Dolunca batıdaki <b>DEPO</b>'ya gidip ikisini de sat.</p>
-    <p><b>2.</b> Biçerdöverin arkasında kalan saman şeritlerinden oluşan <b>balyaları</b>, mavi <b>traktörle</b> topla.</p>
-    <p><b>3.</b> Balyalari de DEPO'ya götürüp sat, servet yap! ⛽ Yakıt biterse DEPO'da dolum yap.</p>
-    <p><b>4.</b> 🛰️ <b>E</b> ile araçtan in → serbest görünüm: fareyle sürükleyerek haritada gez, tekerlekle yakınlaş. Araca tıklayarak tekrar bin. 🛒 Mağaza'dan bedava eşya alıp boş araziye yerleştir.</p>
-    <div class="keys">
-      <b>W A S D / ←↑→↓</b><span>Aracı sür ve yönlendir</span>
-      <b>Shift</b><span>Hızlı sür</span>
-      <b>Tab veya 1 / 2</b><span>Biçerdöver ↔ Traktör değiştir</span>
-      <b>+ / − , Tekerlek</b><span>Kamerayı yakınlaştır / uzaklaştır</span>
-    </div>
-    <button class="bigbtn" id="startBtn">🚜 Hasada Başla!</button>
-  </div>
-</div>
-
 <div class="overlay hidden" id="winOverlay">
   <div class="panel">
     <h1>🏆 Hasat Tamam!</h1>
@@ -224,7 +206,7 @@
 } }
 </script>
 
-<script>try{if(location.search.indexOf('v=v4u')<0)location.replace(location.pathname+'?v=v4u'+location.hash);}catch(e){}</script>
+<script>try{if(location.search.indexOf('v=v4v')<0)location.replace(location.pathname+'?v=v4v'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -246,7 +228,7 @@ const WHEAT_TILE_MAX = 20; // v4 tarla bölümü: karo 5..20 buğday (batı), 21
 const PX = 14; // canvas tuvali: birim başına piksel
 
 const state = {
-  started:false, won:false, active:'combine', mode:'vehicle',
+  started:true, won:false, active:'combine', mode:'foot',
   tank:0, grainSold:0, money:0,
   corn:0, cornSold:0, cornLeft:0, cornTotal:0,
   baleLoad:0, balesSold:0, bales: [],          // {obj,x,z}
@@ -485,6 +467,7 @@ scene.add(sun);
 
 const FRUSTUM = 46;
 let zoom = 1;
+const ZOOM_MIN = 0.16; // en yakin zoom: eklediklerimize detayli bakmak icin (sonradan kaldirilabilir)
 const camera = new THREE.OrthographicCamera(-1,1,1,-1,0.1,400);
 function resize(){
   const w=innerWidth, h=innerHeight, a=w/h, s=FRUSTUM*zoom;
@@ -1229,8 +1212,8 @@ addEventListener('keydown', (e)=>{
   if(e.code==='Minus'||e.code==='NumpadSubtract') zoomBy(1.18);
 });
 addEventListener('keyup', (e)=>{ keys[e.code]=false; });
-addEventListener('wheel', (e)=>{ zoomBy(e.deltaY>0?1.1:0.9); }, { passive:true });
-function zoomBy(f){ zoom = clamp(zoom*f, 0.45, 2.4); resize(); }
+addEventListener('wheel', (e)=>{ zoomBy(e.deltaY>0?1.16:0.86); }, { passive:true });
+function zoomBy(f){ zoom = clamp(zoom*f, ZOOM_MIN, 2.4); resize(); }
 document.getElementById('zoomIn').onclick  = ()=>zoomBy(0.82);
 document.getElementById('zoomOut').onclick = ()=>zoomBy(1.22);
 
@@ -1270,7 +1253,7 @@ function setActive(k){
   if(was!==k){ sfxSwitch(); toast(vehicles[k].name+' kontrolde', 1400); }
 }
 function enterVehicle(k){ setActive(k); }
-const freeCam = { x:-52, z:22 }; // araçtan inince fareyle gezilen serbest kamera merkezi
+const freeCam = { x:-50, z:8 }; // serbest kamera merkezi: basta eklediklerimizi denedigimiz batı çimenliği
 function exitVehicle(){
   const v = vehicles[state.active];
   v.speed = 0;
@@ -1846,8 +1829,9 @@ function resetGame(){
   if(vehicles.collector.loadBales)
     vehicles.collector.loadBales.forEach(s=>s.visible=false);
   state.active='combine'; lastHud='';
-  state.mode='vehicle';
-  freeCam.x=-52; freeCam.z=22;
+  state.mode='foot'; state.started=true;
+  freeCam.x=-50; freeCam.z=8;
+  zoom=ZOOM_MIN; resize();
   if(playerGroup) playerGroup.visible=false;
   playerPos.x=-52; playerPos.z=26; playerPos.a=0;
   if(placing) cancelPlacement();
@@ -1858,14 +1842,10 @@ function resetGame(){
 }
 resetGame();
 
-$('startBtn').onclick = ()=>{
-  $('startOverlay').classList.add('hidden');
-  state.started = true;
+addEventListener('pointerdown', ()=>{
   if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
   if(audioCtx.state==='suspended') audioCtx.resume();
-  beep(523,.12,'triangle',.15); beep(784,.18,'triangle',.15,.1);
-  toast('🌾🌽 Hasat başladı! İyi eğlenceler, çiftçi!');
-};
+});
 $('againBtn').onclick = ()=>{ resetGame(); toast('↺ Yeni hasat sezonu başladı!'); };
 $('restartBtn').onclick = ()=>{ resetGame(); toast('↺ Oyun sıfırlandı!'); };
 $('soundBtn').onclick = (e)=>{
