@@ -1,4 +1,4 @@
-# Elma agaci - Blender 5.3 bpy scripti v3 (referans: tek kubbe tac, yuzeyde elmalar, flare kok)
+# Elma agaci - Blender 5.3 bpy scripti v3.1 (referans: tek kubbe tac, yuzeyde elmalar, flare kok)
 # Calistirma: Betik sekmesi > New > bu kodun tamami yapistir > Betik Calistir (play)
 # Sonuc: apple-tree-blender.glb Masaustu/Desktop klasorune cikar
 import bpy, math, os, random
@@ -112,16 +112,22 @@ bpy.context.view_layer.update()
 depsgraph = bpy.context.evaluated_depsgraph_get()
 apple_dirs = [d for _pos, _br, d in bumps]
 random.shuffle(apple_dirs)
-placed = 0
+points = []
 for d in apple_dirs:
-    if placed >= 44:
+    if len(points) >= 44:
         break
-    hit, loc, normal, _idx = depsgraph.ray_cast(CENTER + d * 5.0, -d, distance=12.0)
+    origin = CENTER + d * 5.0
+    try:  # Blender 4.x/5.x: scene.ray_cast(depsgraph, ...)
+        hit, loc, normal, _idx = bpy.context.scene.ray_cast(
+            depsgraph, origin, -d, distance=12.0)
+    except Exception:  # eski API
+        hit, loc, normal, _idx = depsgraph.ray_cast(origin, -d, distance=12.0)
     if not hit or loc.z < 1.18:
         continue
+    points.append((loc, normal))
+for loc, normal in points:
     ar = random.uniform(0.085, 0.110)
     add_apple(loc - normal * (ar * 0.40), ar)
-    placed += 1
 
 for _ in range(3):  # yere dusmus elmalar
     ang = random.uniform(0, math.tau)
