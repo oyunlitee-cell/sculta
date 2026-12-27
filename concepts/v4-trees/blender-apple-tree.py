@@ -1,4 +1,4 @@
-# Elma agaci - Blender 5.3 bpy scripti v5 (1+2+10 karmasi: kubbe tac, puf yuzey, iri elmalar, sarkan elmalar)
+# Elma agaci - Blender 5.3 bpy scripti v6 (1+2+10 karmasi: kubbe tac, puf yuzey, iri elmalar, sarkan elmalar)
 # Elmalar raycastSIZ, tac aginin gercek yuzeyinden bulunur (her surumde calisir)
 # Calistirma: Betik sekmesi > New > bu kodun tamami yapistir > Betik Calistir (play)
 # Sonuc: apple-tree-blender.glb Masaustu/Desktop klasorune cikar
@@ -131,6 +131,7 @@ def add_apple(pos, r, up, stem_len=0.55):
     return a
 
 # tac mesh'i kimlik donusumunde (local == world): vertex'lerden yuzey bul
+canopy.data.update()
 _rel = []
 for v in canopy.data.vertices:
     rel = v.co - CENTER
@@ -165,8 +166,8 @@ for d in dirs:
     loc, normal = surface_point(d)
     if loc.z < 1.25:
         continue
-    ar = random.uniform(0.170, 0.215)
-    add_apple(loc - normal * (ar * 0.35), ar, normal)
+    ar = random.uniform(0.180, 0.225)
+    add_apple(loc + normal * (ar * 0.45), ar, normal)
     count += 1
 
 # alt kenardan sarkan elmalar (10 numaradaki gibi)
