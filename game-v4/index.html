@@ -206,7 +206,7 @@
 } }
 </script>
 
-<script>try{if(location.search.indexOf('v=v4x')<0)location.replace(location.pathname+'?v=v4x'+location.hash);}catch(e){}</script>
+<script>try{if(location.search.indexOf('v=v4y')<0)location.replace(location.pathname+'?v=v4y'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1337,8 +1337,8 @@ const SHOP_ITEMS = [
   { id:'apple-orchard', name:'🍎 Elma Bahçe Öbeği', file:'models/apple-orchard-v4.glb', rx:8.8, rz:6.0 },
   { id:'wheat-clump', name:'🌾 Buğday Demeti', file:'models/wheat-clump-v4.glb', rx:0.8, rz:0.7 },
   { id:'corn-clump', name:'🌽 Mısır Demeti', file:'models/corn-clump-v4.glb', rx:1.2, rz:1.1 },
-  { id:'chicken', name:'🐔 Tavuk', file:'models/chicken-v4.glb', rx:0.95, rz:0.7 },
-  { id:'cow', name:'🐄 İnek', file:'models/cow-v4.glb', rx:1.75, rz:1.0 },
+  { id:'chicken', name:'🐔 Tavuk', file:'models/chicken-v4.glb', rx:0.45, rz:0.4 },
+  { id:'cow', name:'🐄 İnek', file:'models/cow-v4.glb', rx:2.0, rz:1.0 },
   { id:'goat', name:'🐐 Keçi', file:'models/goat-v4.glb', rx:1.15, rz:0.7 },
 ];
 const shopTemplates = {};
@@ -1359,7 +1359,36 @@ function tintGhost(blocked){
   });
 }
 let placing = null;
-function normalizeAnimal(root, targetH, tint){
+// Derisiz (gri) hayvanlara deri: vertex rengiyle desen (inek benekli, keci tuylu).
+// Yerel geometri eksenleri: X=yan, Y=boy (+on), Z=yukari.
+function animalSkin(mesh, kind){
+  const geo=mesh.geometry, pos=geo.attributes.position;
+  const mn=[1e18,1e18,1e18], mx=[-1e18,-1e18,-1e18];
+  for(let i=0;i<pos.count;i++) for(let k=0;k<3;k++){ const v=pos.getComponent(i,k); if(v<mn[k])mn[k]=v; if(v>mx[k])mx[k]=v; }
+  const sp=k=>Math.max(1e-6, mx[k]-mn[k]);
+  const colors=new Float32Array(pos.count*3);
+  const c=new THREE.Color(), cream=new THREE.Color(0xe9dcc3), brown=new THREE.Color(0x7a4a2b), white=new THREE.Color(0xf4efe4);
+  const tan=new THREE.Color(0xbfae94), dark=new THREE.Color(0x77644e), light=new THREE.Color(0xe6dac4);
+  for(let i=0;i<pos.count;i++){
+    const lv=(pos.getX(i)-mn[0])/sp(0), lu=(pos.getY(i)-mn[1])/sp(1), lh=(pos.getZ(i)-mn[2])/sp(2);
+    if(kind==='cow'){
+      const nn=Math.sin(lu*14+Math.sin(lv*7)*2)+Math.sin(lh*11+lu*5)+Math.sin((lu+lv)*9);
+      c.copy(nn>(lu>0.86?0.35:1.15) ? brown : cream);
+      if(lh<0.30) c.lerp(white,0.45);
+      if(lh<0.16) c.lerp(brown,0.35);
+    } else {
+      c.copy(tan);
+      if(lh>0.62 && lu>0.15 && lu<0.82) c.lerp(dark,0.55);
+      if(lh<0.35) c.lerp(light,0.6);
+      if(lu>0.82) c.lerp(dark,0.35);
+      if(lh<0.18) c.lerp(dark,0.4);
+    }
+    const mul=0.95+0.05*Math.sin(lu*40+lv*31+lh*23);
+    colors[i*3]=c.r*mul; colors[i*3+1]=c.g*mul; colors[i*3+2]=c.b*mul;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+}
+function normalizeAnimal(root, targetH, kind){
   const box=new THREE.Box3().setFromObject(root);
   const size=box.getSize(new THREE.Vector3());
   const sc=targetH/size.y;
@@ -1367,11 +1396,19 @@ function normalizeAnimal(root, targetH, tint){
   root.position.y -= box.min.y*sc;
   root.position.x -= (box.min.x+box.max.x)/2*sc;
   root.position.z -= (box.min.z+box.max.z)/2*sc;
-  root.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); if(o.material.color) o.material.color.setHex(tint); o.material.vertexColors=false; o.material.flatShading=true; o.material.needsUpdate=true; } });
+  root.traverse(o=>{ if(o.isMesh){ animalSkin(o,kind); o.material=o.material.clone(); if(o.material.color) o.material.color.setHex(0xffffff); o.material.vertexColors=true; o.material.flatShading=true; o.material.needsUpdate=true; } });
 }
 for(const it of SHOP_ITEMS){
   new GLTFLoader().load(it.file, (g)=>{
-    if(it.id==='cow' || it.id==='goat') normalizeAnimal(g.scene, it.id==='cow'?2.0:1.35, it.id==='cow'?0xa9744f:0xcbb59a);
+    if(it.id==='cow' || it.id==='goat') normalizeAnimal(g.scene, it.id==='cow'?2.2:1.35, it.id);
+    if(it.id==='chicken'){
+      const b=new THREE.Box3().setFromObject(g.scene);
+      const s=0.60/b.getSize(new THREE.Vector3()).y;
+      g.scene.scale.setScalar(s);
+      g.scene.position.y-=b.min.y*s;
+      g.scene.position.x-=(b.min.x+b.max.x)/2*s;
+      g.scene.position.z-=(b.min.z+b.max.z)/2*s;
+    }
     shopTemplates[it.id]=g.scene;
   }, undefined, (e)=>console.warn('Mağaza modeli yüklenemedi:', it.file, e));
 }
@@ -1582,7 +1619,7 @@ function updateShopChickens(dt, t){
         while(diff>Math.PI) diff-=2*Math.PI;
         while(diff<-Math.PI) diff+=2*Math.PI;
         c.yaw += diff*Math.min(1, dt*4);
-        g.position.x += dx/d*0.55*dt;
+        g.position.x += dx/d*0.28*dt;
         g.position.z += dz/d*0.55*dt;
         g.position.y = Math.abs(Math.sin(t*10+c.ph))*0.035;
         g.rotation.z = Math.sin(t*10+c.ph)*0.035;
@@ -1618,8 +1655,8 @@ function updateShopChickens(dt, t){
           c.mode='peck'; c.t=1.1; c.sx=g.position.x; c.sz=g.position.z;
         } else {
           c.mode='walk'; c.t=6;
-          c.tx = clamp(c.hx+(Math.random()*2-1)*1.1, -58, 58);
-          c.tz = clamp(c.hz+(Math.random()*2-1)*0.75, -40, 40);
+          c.tx = clamp(c.hx+(Math.random()*2-1)*0.55, -58, 58);
+          c.tz = clamp(c.hz+(Math.random()*2-1)*0.4, -40, 40);
         }
       } else {
         c.yaw = c.baseYaw + Math.sin(t*0.8+c.ph)*0.4;
