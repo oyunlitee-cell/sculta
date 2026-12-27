@@ -31,7 +31,7 @@ def emit_tree(L, parts):
         parts.append((name, m))
 
     # gövde: hafif kıvrık kalın loft
-    st = [(0.00,0.000,0.21),(0.45,0.008,0.17),(1.05,0.025,0.125),(1.65,0.045,0.095),(1.95,0.055,0.072)]
+    st = [(0.00,0.000,0.24),(0.35,0.010,0.19),(0.80,0.030,0.14),(1.20,0.050,0.105),(1.45,0.060,0.080)]
     seg = 7; prof = []
     for (z, cx, r) in st:
         pts = ", ".join(f"({f4(cx+r*math.cos(2*math.pi*i/seg))}, {f4(r*math.sin(2*math.pi*i/seg))})" for i in range(seg))
@@ -43,17 +43,17 @@ def emit_tree(L, parts):
 
     # taç topları: (merkez, r, malzeme, elma yönleri [(azimuth, elevation-from-vertical)...])
     blobs = [
-        (( 0.05, 0.00, 3.00), 1.00, LEAF1, [(20,72),(80,80),(150,68),(215,82),(300,75)]),
-        ((-0.85, 0.25, 2.55), 0.80, LEAF2, [(120,78),(205,70),(335,82)]),
-        (( 0.95,-0.20, 2.60), 0.85, LEAF1, [(40,75),(145,70),(265,80)]),
-        (( 0.10, 0.95, 2.45), 0.75, LEAF3, [(60,72),(185,80),(305,68)]),
-        ((-0.15,-0.90, 2.60), 0.80, LEAF2, [(95,75),(275,72)]),
-        (( 0.70, 0.65, 2.15), 0.65, LEAF3, [(30,78),(155,70),(330,82)]),
-        ((-0.50,-0.55, 2.90), 0.55, LEAF3, [(140,75),(320,80)]),
-        (( 0.75, 0.35, 3.05), 0.50, LEAF2, [(45,72),(230,78)]),
-        ((-0.65, 0.70, 2.20), 0.50, LEAF1, [(90,80),(260,72)]),
+        (( 0.05, 0.00, 2.35), 1.05, LEAF1, [(20,72),(80,80),(150,68),(215,82),(300,75)]),
+        ((-1.00, 0.28, 2.00), 0.82, LEAF2, [(120,78),(205,70),(335,82)]),
+        (( 1.05,-0.22, 2.05), 0.88, LEAF1, [(40,75),(145,70),(265,80)]),
+        (( 0.12, 1.05, 1.90), 0.78, LEAF3, [(60,72),(185,80),(305,68)]),
+        ((-0.18,-1.00, 2.05), 0.82, LEAF2, [(95,75),(275,72)]),
+        (( 0.75, 0.70, 1.70), 0.66, LEAF3, [(30,78),(155,70),(330,82)]),
+        ((-0.55,-0.60, 2.30), 0.56, LEAF3, [(140,75),(320,80)]),
+        (( 0.80, 0.40, 2.45), 0.52, LEAF2, [(45,72),(230,78)]),
+        ((-0.70, 0.75, 1.80), 0.52, LEAF1, [(90,80),(260,72)]),
     ]
-    S = (0.05, 0.0, 1.68)  # dal başlangıç noktası (gövde üstü)
+    S = (0.05, 0.0, 1.10)  # dal başlangıç noktası (gövde üstü)
     for bi, (C, r, m, dirs) in enumerate(blobs):
         # dal: gövdeden top merkezine doğru
         E = (S[0]+(C[0]-S[0])*0.55, S[1]+(C[1]-S[1])*0.55, S[2]+(C[2]-S[2])*0.55)
@@ -64,7 +64,7 @@ def emit_tree(L, parts):
         part(f"t_branch{bi+1}", f"cone(0.058, 0.024, {n(ln)}, segs=6) | move(0, 0, {n(ln/2)}) | rot(0, {n(tilt)}, 0) | rot(0, 0, {n(az)}) | move({n(S[0])}, {n(S[1])}, {n(S[2])})", BARK)
         # taç topu (hafif basık, tombul)
         squash = (1.06, 1.0, 0.92) if bi % 2 == 0 else (1.0, 1.05, 0.95)
-        part(f"t_canopy{bi+1}", f"sphere({n(r)}, segs=9, rings=6) | scale({squash[0]}, {squash[1]}, {squash[2]}) | move({n(C[0])}, {n(C[1])}, {n(C[2])}) | smooth(35)", m)
+        part(f"t_canopy{bi+1}", f"sphere({n(r)}, segs=11, rings=8) | scale({squash[0]}, {squash[1]}, {squash[2]}) | move({n(C[0])}, {n(C[1])}, {n(C[2])}) | smooth(50)", m)
         # elmalar: top yüzeyine gömülü
         for ai, (azd, eld) in enumerate(dirs):
             azr, elr = math.radians(azd), math.radians(eld)
@@ -72,7 +72,7 @@ def emit_tree(L, parts):
             px = C[0] + d[0]*r*0.96*squash[0]
             py = C[1] + d[1]*r*0.96*squash[1]
             pz = C[2] + d[2]*r*0.96*squash[2]
-            ar = 0.072 if (bi+ai) % 3 else 0.080
+            ar = 0.082 if (bi+ai) % 3 else 0.092
             part(f"t_apple{bi+1}_{ai+1}", f"sphere({n(ar)}, segs=7, rings=5) | scale(1, 1, 1.08) | move({n(px)}, {n(py)}, {n(pz)})",
                  APPLE1 if (bi+ai) % 2 == 0 else APPLE2)
     # yere düşmüş elmalar
@@ -82,7 +82,7 @@ def emit_tree(L, parts):
 
 
 def build_tree():
-    L = ["# v4 elma ağacı: kalın gövde, 9 taç topu, 25 kırmızı elma. Boy ~4.0 m, taç ~2.9 m.\n"]
+    L = ["# v4 elma ağacı: bodur kalın gövde, 9 taç topu, 25 iri kırmızı elma. Boy ~3.3 m, taç ~3.8 m.\n"]
     emit_tree(L, [])
     return "\n".join(L) + "\n"
 
