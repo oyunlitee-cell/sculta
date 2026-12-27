@@ -1,4 +1,4 @@
-# Elma agaci - Blender 5.3 bpy scripti v7 (1+2+10 karmasi: kubbe tac, puf yuzey, iri elmalar, sarkan elmalar)
+# Elma agaci - Blender 5.3 bpy scripti v8 (1+2+10 karmasi: kubbe tac, puf yuzey, iri elmalar, sarkan elmalar)
 # Elmalar raycastSIZ, tac aginin gercek yuzeyinden bulunur (her surumde calisir)
 # Calistirma: Betik sekmesi > New > bu kodun tamami yapistir > Betik Calistir (play)
 # Sonuc: apple-tree-blender.glb Masaustu/Desktop klasorune cikar
@@ -7,7 +7,7 @@ from mathutils import Vector
 
 random.seed(7)
 S = 2.0  # olcek: agac yaklasik 6.7 m olur
-print("=== ELMA AGACI v7 basladi ===")
+print("=== ELMA AGACI v8 basladi ===")
 
 # ---------- sahneyi temizle ----------
 bpy.ops.object.select_all(action='SELECT')
@@ -131,18 +131,22 @@ def add_apple(pos, r, up, stem_len=0.55):
          pos + up * (r * 0.80 + depth * 0.5), (up.x, up.y, up.z), verts=6)
     return a
 
-# tac mesh'i kimlik donusumunde (local == world): vertex'lerden yuzey bul
-canopy.data.update()
+# tac vertex'leri DUNYA konumuyla oku (transform ne olursa olsun dogru)
+bpy.context.view_layer.update()
+_mw = canopy.matrix_world
+CENTER_W = _mw @ CENTER
 _rel = []
 for v in canopy.data.vertices:
-    rel = v.co - CENTER
+    cw = _mw @ v.co
+    rel = cw - CENTER_W
     ln = rel.length
-    _rel.append((v.co.copy(), rel / ln if ln > 1e-6 else rel, ln))
+    _rel.append((cw, rel / ln if ln > 1e-6 else rel, ln))
+print("VERTEX SAYISI:", len(_rel), "MERKEZ:", tuple(round(x, 2) for x in CENTER_W))
 
 def ellipsoid_normal(pt):
-    n = Vector(((pt.x - CENTER.x) / (RADII.x ** 2),
-                (pt.y - CENTER.y) / (RADII.y ** 2),
-                (pt.z - CENTER.z) / (RADII.z ** 2)))
+    n = Vector(((pt.x - CENTER_W.x) / (RADII.x ** 2),
+                (pt.y - CENTER_W.y) / (RADII.y ** 2),
+                (pt.z - CENTER_W.z) / (RADII.z ** 2)))
     return n.normalized()
 
 def surface_point(d):
@@ -153,8 +157,10 @@ def surface_point(d):
             best_len = ln
             best = co
     if best is None:  # yedek: elipsoid yuzeyi
-        best = CENTER + Vector((d.x * RADII.x, d.y * RADII.y, d.z * RADII.z))
+        best = CENTER_W + Vector((d.x * RADII.x, d.y * RADII.y, d.z * RADII.z))
     return best, ellipsoid_normal(best)
+
+print("UST ORNEK:", tuple(round(x, 2) for x in surface_point(Vector((0, 0, 1)))[0]))
 
 dirs = [d for _pos, _br, d in bumps]
 random.shuffle(dirs)
