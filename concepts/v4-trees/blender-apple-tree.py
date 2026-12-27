@@ -1,4 +1,4 @@
-# Elma agaci - Blender 5.3 bpy scripti v6 (1+2+10 karmasi: kubbe tac, puf yuzey, iri elmalar, sarkan elmalar)
+# Elma agaci - Blender 5.3 bpy scripti v7 (1+2+10 karmasi: kubbe tac, puf yuzey, iri elmalar, sarkan elmalar)
 # Elmalar raycastSIZ, tac aginin gercek yuzeyinden bulunur (her surumde calisir)
 # Calistirma: Betik sekmesi > New > bu kodun tamami yapistir > Betik Calistir (play)
 # Sonuc: apple-tree-blender.glb Masaustu/Desktop klasorune cikar
@@ -7,6 +7,7 @@ from mathutils import Vector
 
 random.seed(7)
 S = 2.0  # olcek: agac yaklasik 6.7 m olur
+print("=== ELMA AGACI v7 basladi ===")
 
 # ---------- sahneyi temizle ----------
 bpy.ops.object.select_all(action='SELECT')
@@ -31,10 +32,10 @@ def make_mat(name, rgb, roughness=0.7):
     return m
 
 BARK = make_mat("Bark", (0.45, 0.30, 0.18), 0.9)
-GREENS = [make_mat("LeafDeep", (0.32, 0.60, 0.23), 0.70),
-          make_mat("LeafMid", (0.38, 0.67, 0.26), 0.65),
-          make_mat("LeafLight", (0.47, 0.74, 0.30), 0.60),
-          make_mat("LeafSun", (0.56, 0.81, 0.34), 0.55)]
+GREENS = [make_mat("LeafDeep", (0.34, 0.62, 0.24), 0.70),
+          make_mat("LeafMid", (0.42, 0.70, 0.28), 0.65),
+          make_mat("LeafLight", (0.52, 0.77, 0.32), 0.60),
+          make_mat("LeafSun", (0.62, 0.85, 0.38), 0.55)]
 APPLE_MATS = [make_mat("AppleRed", (0.95, 0.16, 0.12), 0.25),
               make_mat("AppleRed2", (0.97, 0.26, 0.15), 0.25)]
 
@@ -161,7 +162,7 @@ random.shuffle(dirs)
 # yuzey elmalari: iri ve bol
 count = 0
 for d in dirs:
-    if count >= 30:
+    if count >= 34:
         break
     loc, normal = surface_point(d)
     if loc.z < 1.25:
