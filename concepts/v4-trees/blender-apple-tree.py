@@ -1,13 +1,12 @@
-# Elma agaci - Blender 5.3 bpy scripti v8 (1+2+10 karmasi: kubbe tac, puf yuzey, iri elmalar, sarkan elmalar)
-# Elmalar raycastSIZ, tac aginin gercek yuzeyinden bulunur (her surumde calisir)
-# Calistirma: Betik sekmesi > New > bu kodun tamami yapistir > Betik Calistir (play)
+# Elma agaci - Blender 5.3 bpy scripti v9 (ELMASIZ surum: elmalar GLB'ye sonradan eklenecek)
+# Calistirma: Betik sekmesi > metnin tamamini sil (Ctrl+A) > yapistir > Betik Calistir (play)
 # Sonuc: apple-tree-blender.glb Masaustu/Desktop klasorune cikar
 import bpy, math, os, random
 from mathutils import Vector
 
 random.seed(7)
 S = 2.0  # olcek: agac yaklasik 6.7 m olur
-print("=== ELMA AGACI v8 basladi ===")
+print("=== ELMA AGACI v9 (elmasiz) basladi ===")
 
 # ---------- sahneyi temizle ----------
 bpy.ops.object.select_all(action='SELECT')
@@ -36,8 +35,6 @@ GREENS = [make_mat("LeafDeep", (0.34, 0.62, 0.24), 0.70),
           make_mat("LeafMid", (0.42, 0.70, 0.28), 0.65),
           make_mat("LeafLight", (0.52, 0.77, 0.32), 0.60),
           make_mat("LeafSun", (0.62, 0.85, 0.38), 0.55)]
-APPLE_MATS = [make_mat("AppleRed", (0.95, 0.16, 0.12), 0.25),
-              make_mat("AppleRed2", (0.97, 0.26, 0.15), 0.25)]
 
 # ---------- yardimci: silindir/koni ----------
 def cone(name, r1, r2, depth, loc, direction=None, verts=10):
@@ -113,90 +110,6 @@ for p in canopy.data.polygons:
     t = (p.center.z - 1.05) / (3.30 - 1.05)
     t = max(0.0, min(1.0, t + random.uniform(-0.015, 0.015)))
     p.material_index = min(3, int(t * 4))
-
-# ---------- elmalar: tac aginin gercek yuzeyinden bulunur ----------
-def add_apple(pos, r, up, stem_len=0.55):
-    up = up.normalized()
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=pos)
-    a = bpy.context.active_object
-    a.name = "Apple"
-    a.rotation_mode = 'QUATERNION'
-    a.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(up)
-    a.scale = (1.0, 1.0, 0.88)
-    for p in a.data.polygons:
-        p.use_smooth = True
-    a.data.materials.append(random.choice(APPLE_MATS))
-    depth = r * stem_len
-    cone("Stem", r * 0.09, r * 0.06, depth,
-         pos + up * (r * 0.80 + depth * 0.5), (up.x, up.y, up.z), verts=6)
-    return a
-
-# tac vertex'leri DUNYA konumuyla oku (transform ne olursa olsun dogru)
-bpy.context.view_layer.update()
-_mw = canopy.matrix_world
-CENTER_W = _mw @ CENTER
-_rel = []
-for v in canopy.data.vertices:
-    cw = _mw @ v.co
-    rel = cw - CENTER_W
-    ln = rel.length
-    _rel.append((cw, rel / ln if ln > 1e-6 else rel, ln))
-print("VERTEX SAYISI:", len(_rel), "MERKEZ:", tuple(round(x, 2) for x in CENTER_W))
-
-def ellipsoid_normal(pt):
-    n = Vector(((pt.x - CENTER_W.x) / (RADII.x ** 2),
-                (pt.y - CENTER_W.y) / (RADII.y ** 2),
-                (pt.z - CENTER_W.z) / (RADII.z ** 2)))
-    return n.normalized()
-
-def surface_point(d):
-    best = None
-    best_len = -1.0
-    for co, nd, ln in _rel:
-        if nd.dot(d) > 0.965 and ln > best_len:
-            best_len = ln
-            best = co
-    if best is None:  # yedek: elipsoid yuzeyi
-        best = CENTER_W + Vector((d.x * RADII.x, d.y * RADII.y, d.z * RADII.z))
-    return best, ellipsoid_normal(best)
-
-print("UST ORNEK:", tuple(round(x, 2) for x in surface_point(Vector((0, 0, 1)))[0]))
-
-dirs = [d for _pos, _br, d in bumps]
-random.shuffle(dirs)
-
-# yuzey elmalari: iri ve bol
-count = 0
-for d in dirs:
-    if count >= 34:
-        break
-    loc, normal = surface_point(d)
-    if loc.z < 1.25:
-        continue
-    ar = random.uniform(0.180, 0.225)
-    add_apple(loc + normal * (ar * 0.45), ar, normal)
-    count += 1
-
-# alt kenardan sarkan elmalar (10 numaradaki gibi)
-low_dirs = sorted([d for d in dirs if d.z < -0.05], key=lambda v: v.z)
-hung = 0
-for d in low_dirs:
-    if hung >= 8:
-        break
-    loc, normal = surface_point(d)
-    if loc.z < 1.05:
-        continue
-    ar = random.uniform(0.165, 0.205)
-    hang = Vector((d.x * 0.4, d.y * 0.4, -1.0)).normalized()
-    add_apple(loc + hang * (ar * 0.95), ar, -hang, stem_len=1.5)
-    hung += 1
-
-for _ in range(3):  # yere dusmus elmalar
-    ang = random.uniform(0, math.tau)
-    rr = random.uniform(0.50, 0.85)
-    add_apple(Vector((math.cos(ang) * rr, math.sin(ang) * rr, 0.10)), 0.12,
-              Vector((0, 0, 1)))
-print("Elma sayisi -> yuzey:", count, "sarkan:", hung)
 
 # ---------- govde: flare kok + govde + dallar ----------
 cone("Flare", 0.32, 0.18, 0.44, (0, 0, 0.22), verts=12)
