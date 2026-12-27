@@ -40,7 +40,7 @@ def green_by_height(z, jitter):
 
 def emit_tree(L, parts):
     def part(name, expr, m):
-        L.append(f"{name} = {expr} | {m}")
+        L.append(f"{name} = {expr} | scale(2, 2, 2) | {m}")  # boy 2 katı (orantı korunur)
         parts.append((name, m))
 
     # gövde: kısa, kalın, kökte genişleyen loft
@@ -105,7 +105,7 @@ def emit_tree(L, parts):
 
 
 def build_tree():
-    L = ["# v4 elma ağacı (referans tasarımı): faceted çekirdek + tomurcuk taç, kısa kalın gövde. Boy ~3.9 m.\n"]
+    L = ["# v4 elma ağacı (referans tasarımı, 2 kat boy): faceted çekirdek + tomurcuk taç. Boy ~7.8 m.\n"]
     emit_tree(L, [])
     return "\n".join(L) + "\n"
 
@@ -113,7 +113,7 @@ def build_tree():
 def build_orchard():
     L = ["# v4 elma bahçe öbeği: 3 ağaç (ana + 2 yavru).\n"]
     parts = emit_tree(L, [])
-    for (cn, (px, py), tilt, az, sc) in [(2, (2.7, 0.9), 3, 120, 0.85), (3, (-2.5, -1.0), 4, 250, 1.08)]:
+    for (cn, (px, py), tilt, az, sc) in [(2, (5.4, 1.8), 3, 120, 0.85), (3, (-5.0, -2.0), 4, 250, 1.08)]:
         for (nm, m) in parts:
             L.append(f"{nm}_c{cn} = {nm} | scale({n(sc)}, {n(sc)}, {n(sc)}) | rot(0, {n(tilt)}, 0) | rot(0, 0, {n(az)}) | move({n(px)}, {n(py)}, 0) | {m}")
     return "\n".join(L) + "\n"
