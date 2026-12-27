@@ -224,7 +224,7 @@
 } }
 </script>
 
-<script>try{if(location.search.indexOf('v=v4d')<0)location.replace(location.pathname+'?v=v4d'+location.hash);}catch(e){}</script>
+<script>try{if(location.search.indexOf('v=v4e')<0)location.replace(location.pathname+'?v=v4e'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1304,11 +1304,13 @@ renderer.domElement.addEventListener('pointermove', (e)=>{
   if(camDrag && (e.buttons&1)){
     if(!camDrag.started && Math.hypot(e.clientX-downX, e.clientY-downY)>5) camDrag.started=true;
     if(camDrag.started){
-      const g = groundPoint();
-      if(g){
-        freeCam.x = clamp(camDrag.tx - (g.x-camDrag.gx), -60, 60);
-        freeCam.z = clamp(camDrag.tz - (g.z-camDrag.gz), -42, 42);
-      }
+      // piksel farkı yöntemi (geri besleme yok -> titreme yok)
+      const dx = e.clientX - camDrag.lx, dy = e.clientY - camDrag.ly;
+      camDrag.lx = e.clientX; camDrag.ly = e.clientY;
+      const wpp = (FRUSTUM*zoom) / (renderer.domElement.clientHeight || innerHeight);
+      const R = 0.7071;
+      freeCam.x = clamp(freeCam.x - R*(dx+dy)*wpp, -60, 60);
+      freeCam.z = clamp(freeCam.z + R*(dx-dy)*wpp, -42, 42);
     }
   }
 });
@@ -1321,9 +1323,7 @@ renderer.domElement.addEventListener('pointerdown', (e)=>{
   downX=e.clientX; downY=e.clientY; downT=performance.now();
   camDrag = null;
   if(state.mode==='foot' && !placing && e.button===0){
-    setNDC(e);
-    const g = groundPoint();
-    if(g) camDrag = { gx:g.x, gz:g.z, tx:freeCam.x, tz:freeCam.z, started:false };
+    camDrag = { lx:e.clientX, ly:e.clientY, started:false };
   }
 });
 renderer.domElement.addEventListener('pointerup', (e)=>{
