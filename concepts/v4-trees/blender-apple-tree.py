@@ -108,7 +108,7 @@ def build_canopy():
     ob = bpy.data.objects.new("CanopyCore", mb)
     bpy.context.scene.collection.objects.link(ob)
     for i, (C, r) in enumerate(CORES):
-        el = mb.elements[0] if i == 0 else mb.elements.new()
+        el = mb.elements.new()  # Blender 5.3: yeni metaball 0 elemanli gelir
         el.co = C
         el.radius = r * 0.98
         el.stiffness = 1.6
