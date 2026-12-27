@@ -1,4 +1,4 @@
-# Elma agaci - Blender 5.3 bpy scripti (referans: tek kubbe tac, yumrulu yuzey, bol elma)
+# Elma agaci - Blender 5.3 bpy scripti v3 (referans: tek kubbe tac, yuzeyde elmalar, flare kok)
 # Calistirma: Betik sekmesi > New > bu kodun tamami yapistir > Betik Calistir (play)
 # Sonuc: apple-tree-blender.glb Masaustu/Desktop klasorune cikar
 import bpy, math, os, random
@@ -60,8 +60,8 @@ for i in range(N):
     d = Vector((math.cos(th) * r, math.sin(th) * r, y))
     if d.z < -0.30:
         continue
-    pos = CENTER + Vector((d.x * RADII.x, d.y * RADII.y, d.z * RADII.z)) * 0.90
-    br = random.uniform(0.30, 0.50)
+    pos = CENTER + Vector((d.x * RADII.x, d.y * RADII.y, d.z * RADII.z)) * 0.94
+    br = random.uniform(0.34, 0.54)
     e = mb.elements.new()
     e.type = 'BALL'
     e.co = pos
@@ -78,7 +78,7 @@ bpy.ops.object.convert(target='MESH')
 canopy = bpy.context.active_object
 canopy.name = "Canopy"
 
-# hafif yuzey pürüzü
+# hafif yuzey puruzu
 tex = bpy.data.textures.new("BumpTex", type='CLOUDS')
 tex.noise_scale = 0.30
 tex.noise_depth = 2
@@ -97,7 +97,7 @@ for p in canopy.data.polygons:
     t = max(0.0, min(1.0, t + random.uniform(-0.06, 0.06)))
     p.material_index = min(3, int(t * 4))
 
-# ---------- elmalar ----------
+# ---------- elmalar: gercek yuzeye raycast ile oturtulur ----------
 def add_apple(pos, r):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=pos)
     a = bpy.context.active_object
@@ -108,18 +108,27 @@ def add_apple(pos, r):
     a.data.materials.append(random.choice(APPLE_MATS))
     return a
 
-for pos, br, d in random.sample(bumps, min(42, len(bumps))):
-    ap = pos + d * (br * 0.52)
-    if ap.z < 1.25:
+bpy.context.view_layer.update()
+depsgraph = bpy.context.evaluated_depsgraph_get()
+apple_dirs = [d for _pos, _br, d in bumps]
+random.shuffle(apple_dirs)
+placed = 0
+for d in apple_dirs:
+    if placed >= 44:
+        break
+    hit, loc, normal, _idx = depsgraph.ray_cast(CENTER + d * 5.0, -d, distance=12.0)
+    if not hit or loc.z < 1.18:
         continue
-    add_apple(ap, random.uniform(0.080, 0.102))
+    ar = random.uniform(0.085, 0.110)
+    add_apple(loc - normal * (ar * 0.40), ar)
+    placed += 1
 
 for _ in range(3):  # yere dusmus elmalar
     ang = random.uniform(0, math.tau)
     rr = random.uniform(0.45, 0.78)
     add_apple(Vector((math.cos(ang) * rr, math.sin(ang) * rr, 0.075)), 0.085)
 
-# ---------- govde, dallar, kokler ----------
+# ---------- govde: flare kok + govde + dallar ----------
 def cone(name, r1, r2, depth, loc, direction=None, verts=10):
     bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2,
                                     depth=depth, location=loc)
@@ -129,18 +138,21 @@ def cone(name, r1, r2, depth, loc, direction=None, verts=10):
         o.rotation_mode = 'QUATERNION'
         o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(
             Vector(direction).normalized())
+    for p in o.data.polygons:
+        p.use_smooth = True
     o.data.materials.append(BARK)
     return o
 
-cone("Trunk", 0.20, 0.105, 1.18, (0, 0, 0.59), verts=12)
+cone("Flare", 0.30, 0.17, 0.42, (0, 0, 0.21), verts=12)
+cone("Trunk", 0.165, 0.105, 1.02, (0, 0, 0.62), verts=12)
+for a in (0.4, 1.9, 3.4, 4.9):
+    cone("Root", 0.10, 0.028, 0.44,
+         (math.cos(a) * 0.16, math.sin(a) * 0.16, 0.05),
+         (math.cos(a) * 0.92, math.sin(a) * 0.92, -0.39), verts=8)
 for a in (0.5, 2.1, 3.7, 5.3):
     cone("Branch", 0.085, 0.040, 0.95,
          (math.cos(a) * 0.28, math.sin(a) * 0.28, 1.42),
          (math.cos(a) * 0.62, math.sin(a) * 0.62, 0.78), verts=8)
-for a in (0.2, 1.45, 2.7, 3.95, 5.2):
-    cone("Root", 0.095, 0.015, 0.52,
-         (math.cos(a) * 0.17, math.sin(a) * 0.17, 0.09),
-         (math.cos(a) * 0.88, math.sin(a) * 0.88, -0.30), verts=8)
 
 # ---------- olcegi uygula ----------
 for o in list(bpy.data.objects):
