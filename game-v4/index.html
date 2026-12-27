@@ -206,7 +206,7 @@
 } }
 </script>
 
-<script>try{if(location.search.indexOf('v=v4v')<0)location.replace(location.pathname+'?v=v4v'+location.hash);}catch(e){}</script>
+<script>try{if(location.search.indexOf('v=v4w')<0)location.replace(location.pathname+'?v=v4w'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1397,7 +1397,7 @@ function placeCurrent(){
   placedAreas.push({ x:g.position.x, z:g.position.z, rx:placing.item.rx, rz:placing.item.rz });
   g.traverse(o=>{ if(o.isMesh){ o.material.transparent=false; o.material.opacity=1; if(o.material.emissive) o.material.emissive.setHex(0x000000); } });
   scene.remove(g); placedGroup.add(g);
-  if(placing.item.id==='chicken') shopChickens.push({ g, hx:g.position.x, hz:g.position.z, tx:g.position.x, tz:g.position.z, sx:g.position.x, sz:g.position.z, yaw:g.rotation.y, baseYaw:g.rotation.y, mode:'idle', t:1+Math.random()*2, ph:Math.random()*6.28 });
+  if(placing.item.id==='chicken') shopChickens.push({ g, hx:g.position.x, hz:g.position.z, tx:g.position.x, tz:g.position.z, sx:g.position.x, sz:g.position.z, yaw:g.rotation.y, baseYaw:g.rotation.y, mode:'idle', t:1+Math.random()*2, ph:Math.random()*6.28, walkK:0, ...makeChickenRig(g) });
   placing = null;
   beep(660,.1,'triangle',.12);
   toast('✅ Yerleştirildi! 🛒 Mağaza\'dan yenisi bedava');
@@ -1407,10 +1407,33 @@ function cancelPlacement(){
   scene.remove(placing.ghost);
   placing = null;
 }
+// KURAL (el-ayak-bas koordinasyonu): her hayvanda bacaks/ayak/bas ayri pivottan oynayacak;
+// yururken bacaklar karsit fazda, ayak bilekten gecikmeli, bas ileri firlatmali;
+// dururken bas bakinacak/gagalayacak, kuyruk ayri sallanacak. Yeni hayvan eklenirken ayni rig kurulur.
+function makeChickenRig(g){
+  const by={}; g.traverse(o=>{ if(o.name) by[o.name]=o; });
+  const piv=(parent,x,y,z)=>{ const q=new THREE.Group(); q.position.set(x,y,z); parent.add(q); return q; };
+  const grab=(pv, names)=>{ g.updateMatrixWorld(true); for(const nm of names){ const o=by[nm]; if(o) pv.attach(o); } };
+  const rig={ legL:null, legR:null, footL:null, footR:null, headP:null, tailP:null };
+  for(const [tag, sgn] of [['L',-1],['R',1]]){
+    const hipZ=sgn*0.20, ankZ=sgn*0.17;
+    const hip=piv(g,-0.02,0.42,hipZ);
+    const foot=piv(hip,0.10,-0.31,ankZ-hipZ);
+    rig['leg'+tag]=hip; rig['foot'+tag]=foot;
+    grab(hip,[`thigh${tag}`,`thighfeather${tag}`,`hock${tag}`,`shank${tag}`,`shankring${tag}0`,`shankring${tag}1`,`shankring${tag}2`,`spur${tag}`]);
+    grab(foot,[`footpad${tag}`,`toe${tag}1`,`toe${tag}2`,`toe${tag}3`,`toe${tag}Back`,`toejoint${tag}1`,`toejoint${tag}2`,`toejoint${tag}3`,`claw${tag}1`,`claw${tag}2`,`claw${tag}3`,`claw${tag}Back`]);
+  }
+  const headP=piv(g,0.46,1.20,0); rig.headP=headP;
+  grab(headP,['neck3','head','cheekL','cheekR','comb_base','comb1','comb2','comb3','comb4','comb5','beak_up','beak_lo','nostrilL','nostrilR','wattleL','wattleR','wattle_loL','wattle_loR','eyeringL','eyeringR','eyeL','eyeR','pupilL','pupilR','earlobeL','earlobeR','hackle3_0','hackle3_1','hackle3_2']);
+  const tailP=piv(g,-0.50,1.08,0); rig.tailP=tailP;
+  grab(tailP,['tailcoverts','tailfeather1','tailfeather2','tailfeather3','tailfeather4','tailfeather5','tailcovert0','tailcovert1','tailcovert2','tailcovert3']);
+  return rig;
+}
 function updateShopChickens(dt, t){
   for(const c of shopChickens){
     const g = c.g;
     c.t -= dt;
+    c.walkK += ((c.mode==='walk'?1:0)-c.walkK)*Math.min(1, dt*5);
     if(c.mode==='walk'){
       const dx=c.tx-g.position.x, dz=c.tz-g.position.z, d=Math.hypot(dx,dz);
       if(d<0.15 || c.t<=0){
@@ -1428,6 +1451,13 @@ function updateShopChickens(dt, t){
         g.position.z += dz/d*0.55*dt;
         g.position.y = Math.abs(Math.sin(t*10+c.ph))*0.035;
         g.rotation.z = Math.sin(t*10+c.ph)*0.035;
+        if(c.legL){
+          const w=t*9+c.ph, a=c.walkK;
+          c.legL.rotation.z=0.42*a*Math.sin(w); c.legR.rotation.z=-0.42*a*Math.sin(w);
+          c.footL.rotation.z=-0.35*a*Math.sin(w-0.7); c.footR.rotation.z=0.35*a*Math.sin(w-0.7);
+          c.headP.rotation.z=-0.06*a-0.09*a*Math.max(0,Math.sin(2*w+0.9)); c.headP.rotation.y=0.10*a*Math.sin(w);
+          c.tailP.rotation.z=0.08*a*Math.sin(w+1.2); c.tailP.rotation.y=0.06*a*Math.sin(w);
+        }
       }
     } else if(c.mode==='peck'){
       if(c.t<=0){
@@ -1439,7 +1469,13 @@ function updateShopChickens(dt, t){
         g.position.x = c.sx + fx*0.10*k;
         g.position.z = c.sz + fz*0.10*k;
         g.position.y = 0.06*k;
-        g.rotation.z = -0.30*k;
+        g.rotation.z = -0.22*k;
+        if(c.legL){
+          c.headP.rotation.z=-0.45*k; c.headP.rotation.y=0;
+          c.legL.rotation.z=0.14*k; c.legR.rotation.z=-0.14*k;
+          c.footL.rotation.z=-0.10*k; c.footR.rotation.z=0.10*k;
+          c.tailP.rotation.z=0.22*k; c.tailP.rotation.y=0;
+        }
       }
     } else {
       if(c.t<=0){
@@ -1454,6 +1490,13 @@ function updateShopChickens(dt, t){
         c.yaw = c.baseYaw + Math.sin(t*0.8+c.ph)*0.4;
         g.position.y = 0.008 + Math.sin(t*2+c.ph)*0.008;
         g.rotation.z = 0;
+        if(c.legL){
+          const dcy=Math.max(0,1-dt*8);
+          c.legL.rotation.z*=dcy; c.legR.rotation.z*=dcy; c.footL.rotation.z*=dcy; c.footR.rotation.z*=dcy;
+          c.headP.rotation.y=Math.sin(t*0.9+c.ph)*0.45;
+          c.headP.rotation.z=-0.02+0.05*Math.sin(t*1.7+c.ph);
+          c.tailP.rotation.z=0.05*Math.sin(t*1.3+c.ph); c.tailP.rotation.y=0.08*Math.sin(t*0.7+c.ph);
+        }
       }
     }
     g.rotation.y = c.yaw;
