@@ -224,7 +224,7 @@
 } }
 </script>
 
-<script>try{if(location.search.indexOf('v=v4q')<0)location.replace(location.pathname+'?v=v4q'+location.hash);}catch(e){}</script>
+<script>try{if(location.search.indexOf('v=v4r')<0)location.replace(location.pathname+'?v=v4r'+location.hash);}catch(e){}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1349,14 +1349,28 @@ renderer.domElement.addEventListener('contextmenu', (e)=>{ if(placing){ e.preven
 
 /* ---- mağaza: bedava eşya al, yere yerleştir ---- */
 const SHOP_ITEMS = [
-  { id:'apple-tree', name:'🍎 Elma Ağacı', file:'models/apple-tree-v4.glb' },
-  { id:'apple-tree-blender', name:'🍎 Elma Ağacı (Blender)', file:'models/apple-tree-blender-v4.glb' },
-  { id:'apple-orchard', name:'🍎 Elma Bahçe Öbeği', file:'models/apple-orchard-v4.glb' },
-  { id:'wheat-clump', name:'🌾 Buğday Demeti', file:'models/wheat-clump-v4.glb' },
-  { id:'corn-clump', name:'🌽 Mısır Demeti', file:'models/corn-clump-v4.glb' },
+  { id:'apple-tree', name:'🍎 Elma Ağacı', file:'models/apple-tree-v4.glb', rx:3.6, rz:3.4 },
+  { id:'apple-tree-blender', name:'🍎 Elma Ağacı (Blender)', file:'models/apple-tree-blender-v4.glb', rx:3.5, rz:3.5 },
+  { id:'apple-orchard', name:'🍎 Elma Bahçe Öbeği', file:'models/apple-orchard-v4.glb', rx:8.8, rz:6.0 },
+  { id:'wheat-clump', name:'🌾 Buğday Demeti', file:'models/wheat-clump-v4.glb', rx:0.8, rz:0.7 },
+  { id:'corn-clump', name:'🌽 Mısır Demeti', file:'models/corn-clump-v4.glb', rx:1.2, rz:1.1 },
 ];
 const shopTemplates = {};
 const placedGroup = new THREE.Group(); scene.add(placedGroup);
+const placedAreas = []; // konulan her esyanin kendi alani: birbirine giremezler
+function areaBlocked(item, x, z){
+  for(const a of placedAreas){
+    const dx=(x-a.x)/(item.rx+a.rx), dz=(z-a.z)/(item.rz+a.rz);
+    if(dx*dx+dz*dz < 1) return true;
+  }
+  return false;
+}
+function tintGhost(blocked){
+  if(!placing) return;
+  placing.ghost.traverse(o=>{
+    if(o.isMesh && o.material && o.material.emissive) o.material.emissive.setHex(blocked ? 0x8a1414 : 0x000000);
+  });
+}
 let placing = null;
 for(const it of SHOP_ITEMS){
   new GLTFLoader().load(it.file, (g)=>{ shopTemplates[it.id]=g.scene; }, undefined, (e)=>console.warn('Mağaza modeli yüklenemedi:', it.file, e));
@@ -1379,6 +1393,8 @@ function startPlacement(it){
   ghost.position.set(playerPos.x+2, 0, playerPos.z);
   scene.add(ghost);
   placing = { item:it, ghost };
+  placing.blocked = areaBlocked(it, ghost.position.x, ghost.position.z);
+  tintGhost(placing.blocked);
   $('shopPanel').classList.add('hidden');
   toast('🛒 '+it.name+' — yere tıklayarak koy (R: döndür, Esc: iptal)', 3200);
 }
@@ -1386,11 +1402,15 @@ function updateGhost(){
   if(!placing) return;
   const p = groundPoint(); if(!p) return;
   placing.ghost.position.set(clamp(p.x,-58,58), 0, clamp(p.z,-40,40));
+  placing.blocked = areaBlocked(placing.item, placing.ghost.position.x, placing.ghost.position.z);
+  tintGhost(placing.blocked);
 }
 function placeCurrent(){
   if(!placing) return;
+  if(placing.blocked){ toast('⚠️ Çok yakın! Biraz uzağa koy', 1600); beep(180,.15,'sawtooth',.12); return; }
   const g = placing.ghost;
-  g.traverse(o=>{ if(o.isMesh){ o.material.transparent=false; o.material.opacity=1; } });
+  placedAreas.push({ x:g.position.x, z:g.position.z, rx:placing.item.rx, rz:placing.item.rz });
+  g.traverse(o=>{ if(o.isMesh){ o.material.transparent=false; o.material.opacity=1; if(o.material.emissive) o.material.emissive.setHex(0x000000); } });
   scene.remove(g); placedGroup.add(g);
   placing = null;
   beep(660,.1,'triangle',.12);
@@ -1777,6 +1797,7 @@ function resetGame(){
   playerPos.x=-52; playerPos.z=26; playerPos.a=0;
   if(placing) cancelPlacement();
   while(placedGroup.children.length) placedGroup.remove(placedGroup.children[0]);
+  placedAreas.length = 0;
   $('winOverlay').classList.add('hidden');
 }
 resetGame();
