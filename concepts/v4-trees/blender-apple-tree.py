@@ -1,4 +1,5 @@
-# Elma agaci - Blender 5.3 bpy scripti v4 (1+2+10 karmasi: kubbe tac, puf yuzey, iri elmalar, sarkan elmalar)
+# Elma agaci - Blender 5.3 bpy scripti v5 (1+2+10 karmasi: kubbe tac, puf yuzey, iri elmalar, sarkan elmalar)
+# Elmalar raycastSIZ, tac aginin gercek yuzeyinden bulunur (her surumde calisir)
 # Calistirma: Betik sekmesi > New > bu kodun tamami yapistir > Betik Calistir (play)
 # Sonuc: apple-tree-blender.glb Masaustu/Desktop klasorune cikar
 import bpy, math, os, random
@@ -30,10 +31,10 @@ def make_mat(name, rgb, roughness=0.7):
     return m
 
 BARK = make_mat("Bark", (0.45, 0.30, 0.18), 0.9)
-GREENS = [make_mat("LeafDeep", (0.30, 0.59, 0.22), 0.70),
-          make_mat("LeafMid", (0.38, 0.68, 0.26), 0.65),
-          make_mat("LeafLight", (0.48, 0.75, 0.30), 0.60),
-          make_mat("LeafSun", (0.58, 0.82, 0.34), 0.55)]
+GREENS = [make_mat("LeafDeep", (0.32, 0.60, 0.23), 0.70),
+          make_mat("LeafMid", (0.38, 0.67, 0.26), 0.65),
+          make_mat("LeafLight", (0.47, 0.74, 0.30), 0.60),
+          make_mat("LeafSun", (0.56, 0.81, 0.34), 0.55)]
 APPLE_MATS = [make_mat("AppleRed", (0.95, 0.16, 0.12), 0.25),
               make_mat("AppleRed2", (0.97, 0.26, 0.15), 0.25)]
 
@@ -53,8 +54,8 @@ def cone(name, r1, r2, depth, loc, direction=None, verts=10):
     return o
 
 # ---------- tac: metaball kubbe + puf yumrular ----------
-CENTER = Vector((0, 0, 2.02))
-RADII = Vector((1.52, 1.46, 1.22))
+CENTER = Vector((0, 0, 2.15))
+RADII = Vector((1.45, 1.40, 1.15))
 
 mb = bpy.data.metaballs.new("CanopyMB")
 mb.resolution = 0.07
@@ -73,7 +74,7 @@ for i in range(N):
     r = math.sqrt(max(0.0, 1 - y * y))
     th = golden * i
     d = Vector((math.cos(th) * r, math.sin(th) * r, y))
-    if d.z < -0.60:
+    if d.z < -0.55:
         continue
     pos = CENTER + Vector((d.x * RADII.x, d.y * RADII.y, d.z * RADII.z)) * 0.96
     br = random.uniform(0.36, 0.58)
@@ -108,11 +109,11 @@ for gm in GREENS:
     canopy.data.materials.append(gm)
 for p in canopy.data.polygons:
     p.use_smooth = True
-    t = (p.center.z - 0.95) / (3.25 - 0.95)
-    t = max(0.0, min(1.0, t + random.uniform(-0.06, 0.06)))
+    t = (p.center.z - 1.05) / (3.30 - 1.05)
+    t = max(0.0, min(1.0, t + random.uniform(-0.015, 0.015)))
     p.material_index = min(3, int(t * 4))
 
-# ---------- elmalar: gercek yuzeye raycast ile oturtulur ----------
+# ---------- elmalar: tac aginin gercek yuzeyinden bulunur ----------
 def add_apple(pos, r, up, stem_len=0.55):
     up = up.normalized()
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=pos)
@@ -129,20 +130,29 @@ def add_apple(pos, r, up, stem_len=0.55):
          pos + up * (r * 0.80 + depth * 0.5), (up.x, up.y, up.z), verts=6)
     return a
 
-bpy.context.view_layer.update()
-depsgraph = bpy.context.evaluated_depsgraph_get()
-canopy_eval = canopy.evaluated_get(depsgraph)
+# tac mesh'i kimlik donusumunde (local == world): vertex'lerden yuzey bul
+_rel = []
+for v in canopy.data.vertices:
+    rel = v.co - CENTER
+    ln = rel.length
+    _rel.append((v.co.copy(), rel / ln if ln > 1e-6 else rel, ln))
+
+def ellipsoid_normal(pt):
+    n = Vector(((pt.x - CENTER.x) / (RADII.x ** 2),
+                (pt.y - CENTER.y) / (RADII.y ** 2),
+                (pt.z - CENTER.z) / (RADII.z ** 2)))
+    return n.normalized()
 
 def surface_point(d):
-    origin = CENTER + d * 5.0
-    try:
-        hit, loc, normal, _idx = canopy_eval.ray_cast(origin, -d, distance=12.0)
-        if hit:
-            return loc, normal
-    except Exception:
-        pass
-    loc = CENTER + Vector((d.x * RADII.x, d.y * RADII.y, d.z * RADII.z)) * 1.05
-    return loc, d
+    best = None
+    best_len = -1.0
+    for co, nd, ln in _rel:
+        if nd.dot(d) > 0.965 and ln > best_len:
+            best_len = ln
+            best = co
+    if best is None:  # yedek: elipsoid yuzeyi
+        best = CENTER + Vector((d.x * RADII.x, d.y * RADII.y, d.z * RADII.z))
+    return best, ellipsoid_normal(best)
 
 dirs = [d for _pos, _br, d in bumps]
 random.shuffle(dirs)
@@ -153,7 +163,7 @@ for d in dirs:
     if count >= 30:
         break
     loc, normal = surface_point(d)
-    if loc.z < 1.18:
+    if loc.z < 1.25:
         continue
     ar = random.uniform(0.170, 0.215)
     add_apple(loc - normal * (ar * 0.35), ar, normal)
@@ -166,7 +176,7 @@ for d in low_dirs:
     if hung >= 8:
         break
     loc, normal = surface_point(d)
-    if loc.z < 0.95:
+    if loc.z < 1.05:
         continue
     ar = random.uniform(0.165, 0.205)
     hang = Vector((d.x * 0.4, d.y * 0.4, -1.0)).normalized()
@@ -178,17 +188,18 @@ for _ in range(3):  # yere dusmus elmalar
     rr = random.uniform(0.50, 0.85)
     add_apple(Vector((math.cos(ang) * rr, math.sin(ang) * rr, 0.10)), 0.12,
               Vector((0, 0, 1)))
+print("Elma sayisi -> yuzey:", count, "sarkan:", hung)
 
 # ---------- govde: flare kok + govde + dallar ----------
 cone("Flare", 0.32, 0.18, 0.44, (0, 0, 0.22), verts=12)
-cone("Trunk", 0.185, 0.115, 1.04, (0, 0, 0.63), verts=12)
+cone("Trunk", 0.185, 0.115, 1.12, (0, 0, 0.68), verts=12)
 for a in (0.4, 1.9, 3.4, 4.9):
     cone("Root", 0.10, 0.028, 0.44,
          (math.cos(a) * 0.16, math.sin(a) * 0.16, 0.05),
          (math.cos(a) * 0.92, math.sin(a) * 0.92, -0.39), verts=8)
 for a in (0.5, 2.1, 3.7, 5.3):
     cone("Branch", 0.085, 0.040, 0.95,
-         (math.cos(a) * 0.28, math.sin(a) * 0.28, 1.42),
+         (math.cos(a) * 0.28, math.sin(a) * 0.28, 1.52),
          (math.cos(a) * 0.62, math.sin(a) * 0.62, 0.78), verts=8)
 
 # ---------- olcegi uygula ----------
@@ -196,7 +207,7 @@ for o in list(bpy.data.objects):
     bpy.ops.object.select_all(action='DESELECT')
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
-    o.scale = (S, S, S)
+    o.scale = (o.scale[0] * S, o.scale[1] * S, o.scale[2] * S)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 # ---------- export ----------
