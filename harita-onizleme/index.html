@@ -2,11 +2,12 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Harita Önizleme (V5 dışı ön hazırlık)</title>
+<title>Harita — sadece asset karoları (ön hazırlık)</title>
 <style>
   body{margin:0;overflow:hidden;font-family:system-ui,sans-serif;background:#8ec9e8}
   #hint{position:fixed;left:12px;bottom:12px;background:#ffffffd9;border-radius:10px;padding:8px 12px;font-size:13px;color:#23401f}
   #title{position:fixed;left:12px;top:12px;background:#ffffffd9;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;color:#23401f}
+  #msg{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);background:#ffffffdd;border-radius:12px;padding:14px 20px;font-size:16px;color:#23401f}
 </style>
 <script type="importmap">
 {"imports":{
@@ -16,45 +17,31 @@
 </script>
 </head>
 <body>
-<div id="title">🗺️ Harita Önizleme — zemin: senin asset'in 🌱 (V5'ten ayrı)</div>
+<div id="title">🗺️ Harita — sadece senin asset'in 🌱</div>
 <div id="hint">Sürükle: gez &nbsp;•&nbsp; Fare tekerleği: yakınlaştır / uzaklaştır</div>
+<div id="msg">Asset karoları yükleniyor…</div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /* ================================================================
-   HARITA ÖN HAZIRLIK (Hasat V5'ten TAMAMEN AYRI)
-   - Görüş açısı V5 ile aynı: ortografik, aynı yönden (24,25,24)
-   - Canlı / doygun oyun renkleri, gerçekçi değil
-   - Restoranın alt zemini ÇİMEN (kırmızı arsa yok)
-   - Oyun alanının dışı: dağlar
+   SIFIRDAN, SADECE ASSET'TEN HARİTA
+   - Önceki önizlemedeki her şey (bina/yol/dağ/kutu) SİLİNDİ.
+   - Haritadaki her parça "zemin kaplaması.glb" dosyasından gelir:
+     yeşil gövde karoları (zemin), zeytin karolar (arsa + avlu),
+     beyaz uzun şeritler (ana yol + ara yol).
+   - Düzen fotoğraftaki gibi: sol üst köşede arsa, köşeyi kesen yol,
+     eve giden ara yol; gerisi komple yeşil karo.
+   - Görüş açısı V5 ile aynı (ortografik, aynı yönden).
    ================================================================ */
-const mat = (name, color, extra = {}) =>
-  Object.assign(new THREE.MeshStandardMaterial({ color, roughness: .85, ...extra }), { name });
-function flat(geo) { const g = geo.index ? geo.toNonIndexed() : geo; g.computeVertexNormals(); return g; }
-function mesh(parent, geo, material, x = 0, y = 0, z = 0) {
-  const m = new THREE.Mesh(flat(geo), material);
-  m.position.set(x, y, z);
-  m.castShadow = m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-const box = (p, w, h, d, m, x, y, z) => mesh(p, new THREE.BoxGeometry(w, h, d), m, x, y, z);
-function group(parent, name, x = 0, y = 0, z = 0) {
-  const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); parent.add(g); return g;
-}
-let seed = 23;
-const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-
-/* ---------- SAHNE (V5 ile aynı kamera/Işık düzeni) ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
-const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 800);
-let zoom = 58; // haritanın tamamı görünsün diye V5'ten uzak (açı aynı)
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
+let zoom = 62;
 function resize() {
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
@@ -69,191 +56,130 @@ const hemi = new THREE.HemisphereLight(0xffffff, 0x9bb36a, 1.6);
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.5);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 1, far: 400 });
+Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 1, far: 500 });
 sun.shadow.normalBias = .03;
 sun.position.set(-40, 90, 35);
 scene.add(hemi, sun, sun.target);
 
-/* ---------- RENKLER: canlı oyun paleti ---------- */
-const grassM  = mat('Grass', 0x5ecb33);
-const patchMs = [mat('PatchA', 0x54bd2e), mat('PatchB', 0x74d84a), mat('PatchC', 0x49b324)];
-const soilM   = mat('SoilEdge', 0xa9713d);
-const asphaltM= mat('Asphalt', 0x26262b);
-const lineWM  = mat('RoadWhite', 0xf7f7f0);
-const lineYM  = mat('RoadYellow', 0xffc21c);
-const dirtM   = mat('DirtRoad', 0xa06a38);
-const rutM    = mat('DirtRut', 0x7e5229);
-const wallM   = mat('WallCream', 0xfff1cf);
-const roofM   = mat('RoofTerra', 0xd95f33);
-const roofDarkM = mat('RoofDark', 0xb34a26);
-const woodM   = mat('Wood', 0x8a5a2b);
-const glassM  = mat('WinGlass', 0x2f6d8f, { roughness: .25 });
-const chimM   = mat('Chimney', 0x9c6a52);
-const stoneMs = [mat('Stone1', 0x9a9a94), mat('Stone2', 0xbdbcb2), mat('Stone3', 0x83837c)];
-const mountMs = [mat('MountA', 0x8fa8c0), mat('MountB', 0x7d99b4), mat('MountC', 0xa5bbcf)];
-const snowM   = mat('Snow', 0xffffff);
-const flatOn = m => { m.castShadow = false; return m; };
+const mapGroup = new THREE.Group();
+mapGroup.name = 'AssetMap';
+scene.add(mapGroup);
 
-/* ---------- OYUN ALANI: 200x140 m çimen ---------- */
-flatOn(box(scene, 216, .3, 156, soilM, 0, -.8, 0));            // kenar topragi (ustu -0.65)            // kenar toprağı (dış halka)
-flatOn(box(scene, 200, .3, 140, grassM, 0, -.75, 0));           // yedek duz zemin (karolarin alti, ustu -0.6)           // yedek duz zemin (karolarin alti, ustu -0.38)
-const GY = .5; // karo yuzeyinin (p90) ~0.5 m ustu: tumsekler yollara/binalara batmasin diye tabanlar buradan asagi uzanir
+let tseed = 5;
+const trnd = () => { tseed = (tseed * 16807) % 2147483647; return tseed / 2147483647; };
 
-// çimen ton yamaları (canlı oyun deseni)
-for (let i = 0; i < 80; i++) {
-  const x = -96 + rnd() * 192, z = -66 + rnd() * 132;
-  const rx = 2.5 + rnd() * 5, rz = 1.8 + rnd() * 3.5;
-  const g = new THREE.CircleGeometry(1, 20);
-  g.rotateX(-Math.PI / 2);
-  const p = flatOn(mesh(scene, g, patchMs[i % 3], x, GY + .008, z));
-  p.scale.set(rx, 1, rz);
-  p.rotation.y = rnd() * Math.PI;
+function avgColor(geo) {
+  const c = geo.attributes.color;
+  if (!c) return null;
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < c.count; i += 7) { r += c.getX(i); g += c.getY(i); b += c.getZ(i); n++; }
+  return n ? [r / n, g / n, b / n] : null;
 }
 
-/* ---------- ANA YOL: köşeyi kesen siyah yol (7.5 m) ---------- */
-const ROAD_C = [-47.5, -47.5];
-const road = flatOn(box(scene, 112, 1.1, 7.5, asphaltM, ROAD_C[0], GY - .5, ROAD_C[1]));
-road.rotation.y = Math.PI / 4;
-const dir = [Math.SQRT1_2, -Math.SQRT1_2], perp = [Math.SQRT1_2, Math.SQRT1_2];
-for (const s of [-3.35, 3.35]) {
-  const e = flatOn(box(scene, 112, .02, .18, lineWM, ROAD_C[0] + perp[0] * s, GY + .07, ROAD_C[1] + perp[1] * s));
-  e.rotation.y = Math.PI / 4;
-}
-for (let t = -51; t <= 51; t += 6) {
-  if (Math.abs(t) < 5) continue;
-  const d = flatOn(box(scene, 3, .02, .3, lineYM, ROAD_C[0] + dir[0] * t, GY + .07, ROAD_C[1] + dir[1] * t));
-  d.rotation.y = Math.PI / 4;
-}
-// toprak yol: ana yoldan çiftlik evine
-flatOn(box(scene, 16.5, 1.0, 4, dirtM, -39.5, GY - .45, -46));
-for (const s of [-.95, .95]) flatOn(box(scene, 16.5, .02, .55, rutM, -39.5, GY + .06, -46 + s));
-
-/* ---------- FOTOĞRAFTAKİ DÜZEN: gri taşlık köşe + restoranın çimen arsası ---------- */
-const stonyM = mat('StonyGround', 0xa3a39e, { side: THREE.DoubleSide });
-const tri = new THREE.Shape([new THREE.Vector2(-100, 70), new THREE.Vector2(-100, -5), new THREE.Vector2(-25, 70)]);
-const triGeo = new THREE.ShapeGeometry(tri);
-triGeo.rotateX(-Math.PI / 2); // shape (x,-z) -> dunya (x,z)
-flatOn(mesh(scene, triGeo, stonyM, 0, GY + .03, 0));
-// restoranın oturduğu arsa: ÇİMEN (kırmızı yok) — gri taşlığın ortasında yeşil ada
-const plotGeo = new THREE.CircleGeometry(1, 48);
-plotGeo.rotateX(-Math.PI / 2);
-const plot = flatOn(mesh(scene, plotGeo, mat('PlotGrass', 0x66cf3d), -60, GY + .045, -59));
-plot.scale.set(15, 1, 10.5);
-
-/* ---------- TAŞLAR: restoranın çevresinde, çimenin üstünde ---------- */
-let placed = 0, guard = 0;
-while (placed < 36 && guard++ < 500) {
-  const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd());
-  const x = -60 + Math.cos(a) * rr * 19, z = -59 + Math.sin(a) * rr * 12;
-  if (Math.abs(x + 60) < 11 && Math.abs(z + 59) < 5.5) continue;      // bina üstüne taş yok
-  if (((x + 60) / 15) ** 2 + ((z + 59) / 10.5) ** 2 < 1.05) continue; // restoranın çimenli arsasında taş yok
-  if (Math.abs(x + z + 95) / Math.SQRT2 < 5.5) continue;               // yola taş yok
-  const r = .3 + rnd() * 1.1;
-  const st = mesh(scene, new THREE.DodecahedronGeometry(r, 0), stoneMs[placed % 3], x, GY + r * .3, z);
-  st.scale.y = .55;
-  st.rotation.y = rnd() * Math.PI;
-  placed++;
+// Mesh'i dünya konumundan pişirip merkezle: ana yüzeyi ~0'a, ortası XZ'de 0'a getirir.
+function bake(mesh, liftFrac) {
+  const geo = mesh.geometry.clone();
+  geo.applyMatrix4(mesh.matrixWorld);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox, ctr = new THREE.Vector3();
+  bb.getCenter(ctr);
+  const size = new THREE.Vector3();
+  bb.getSize(size);
+  const lift = size.y * liftFrac; // gövde karoda ana yüzey tepenin ~0.5 m altı (ölçüldü)
+  geo.translate(-ctr.x, -bb.max.y + lift, -ctr.z);
+  return { geo, mat: mesh.material, size };
 }
 
-function gableRoof(w, len, h) {
-  const sh = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false });
-  g.rotateY(Math.PI / 2);
-  g.translate(-len / 2, 0, 0);
-  return g;
-}
+function loadAssetMap() {
+  new GLTFLoader().load(encodeURI('assets/zemın kaplaması.glb'), gltf => {
+    const src = gltf.scene;
+    src.updateMatrixWorld(true);
+    const green = [], olive = [], stripsAll = [];
+    src.traverse(o => {
+      if (!o.isMesh) return;
+      const bb = new THREE.Box3().setFromObject(o);
+      const size = new THREE.Vector3();
+      bb.getSize(size);
+      const col = avgColor(o.geometry);
+      if (!col) return;
+      const [r, g, b] = col;
+      const body = size.x >= 28 && size.x <= 34 && size.z >= 28 && size.z <= 34 && size.y >= 1.8 && size.y <= 4.5 && g > r && g > b;
+      if (body) {
+        (r >= .36 && g - r < .08 ? olive : green).push({ mesh: o, lum: r + g + b });
+      }
+      const L = Math.max(size.x, size.z), W = Math.min(size.x, size.z);
+      if (L >= 60 && W >= 4 && W <= 8 && size.y < .5 && r > .75) stripsAll.push({ mesh: o, len: L });
+    });
+    const msg = document.getElementById('msg');
+    if (green.length < 3 || stripsAll.length < 2) {
+      msg.textContent = 'Asset karoları bulunamadı 😕';
+      return;
+    }
+    msg.remove();
 
-/* ---------- RESTORAN: çimenin üstünde (alt zemin çimen) ---------- */
-const rest = group(scene, 'Restaurant', -60, GY, -59);
-box(rest, 18.4, 1.1, 7.4, stoneMs[1], 0, -.35, 0); // temel: tumseklere batacak kadar asagi uzanir
-box(rest, 18, 3.6, 7, wallM, 0, 1.95, 0);
-mesh(rest, gableRoof(8.4, 19, 2.4), roofM, 0, 3.85, 0);
-box(rest, 19.1, .16, .34, roofDarkM, 0, 6.29, 0);
-box(rest, .8, 1.8, .8, chimM, 6, 6.15, 0);
-for (const x of [-6.5, -3.2, 3.2, 6.5]) box(rest, 1.6, 1.2, .08, glassM, x, 2.25, 3.53);
-box(rest, 1.4, 2.6, .1, woodM, 0, 1.55, 3.53);
-box(rest, 4.4, .8, .12, roofDarkM, 0, 3.4, 3.56);
+    green.sort((a, b) => a.lum - b.lum);
+    const greenVars = [green[0], green[Math.floor(green.length / 2)], green[green.length - 1]]
+      .map(c => bake(c.mesh, .16));
+    olive.sort((a, b) => a.lum - b.lum);
+    const oliveVars = (olive.length >= 2 ? [olive[0], olive[olive.length - 1]] : greenVars.slice(0, 2))
+      .map(c => bake(c.mesh, .16));
+    stripsAll.sort((a, b) => a.len - b.len);
+    const stripLong = bake(stripsAll[stripsAll.length - 1].mesh, 0);   // en uzun şerit → ana yol
+    const stripShort = bake(stripsAll[0].mesh, 0);                      // en kısa şerit → ara yol
 
-/* ---------- ÇİFTLİK EVİ: kare, toprak yolun sonunda ---------- */
-const farm = group(scene, 'Farmhouse', -30, GY, -46);
-box(farm, 10.4, 1.1, 10.4, stoneMs[1], 0, -.35, 0);
-box(farm, 10, 3.4, 10, wallM, 0, 1.85, 0);
-mesh(farm, gableRoof(11.4, 11.4, 3.0), roofM, 0, 3.65, 0);
-box(farm, 11.5, .16, .34, roofDarkM, 0, 6.69, 0);
-box(farm, .9, 2.0, .9, chimM, -3, 6.25, 0);
-for (const x of [-3, 3]) box(farm, 1.5, 1.2, .08, glassM, x, 2.25, 5.03);
-for (const z of [-2.5, 2.5]) box(farm, .08, 1.2, 1.5, glassM, 5.03, 2.25, z);
-box(farm, .1, 2.5, 1.4, woodM, -5.03, 1.5, 0);
-box(farm, 2.6, .22, 3.4, stoneMs[1], -6.3, .11, 0);
-box(farm, 2.8, .12, 3.6, roofM, -6.3, 2.9, 0);
-for (const z of [-1.5, 1.5]) mesh(farm, new THREE.CylinderGeometry(.07, .07, 2.7, 6), woodM, -7.5, 1.45, z);
+    const addTile = (v, x, y, z, scale, rotY) => {
+      const m = new THREE.Mesh(v.geo, v.mat);
+      m.position.set(x, y, z);
+      m.rotation.y = rotY;
+      m.scale.setScalar(scale);
+      m.receiveShadow = true;
+      mapGroup.add(m);
+      return m;
+    };
 
-/* ---------- SENİN ASSET'İN: "zemin kaplaması.glb" karolarıyla zemin ----------
-   Dosyadaki 32x32 m yeşil gövde karolarından 3 ton seçilir, 200x140 m alan
-   7x5 ızgara ile DÖŞENİR. Karoların tepesi y=0'a çekilip -0.30'a oturtulur;
-   yollar/binalar GY seviyesinde üstlerinde durur. Yüklenemezse düz zemin kalır. */
-const tileGroup = group(scene, 'AssetTiles', 0, 0, 0);
-new GLTFLoader().load(encodeURI('assets/zemın kaplaması.glb'), gltf => {
-  const src = gltf.scene;
-  src.updateMatrixWorld(true);
-  const cands = [];
-  src.traverse(o => {
-    if (!o.isMesh) return;
-    const bb = new THREE.Box3().setFromObject(o);
-    const size = new THREE.Vector3();
-    bb.getSize(size);
-    if (size.x < 28 || size.x > 34 || size.z < 28 || size.z > 34 || size.y < 1.8 || size.y > 4.5) return;
-    const colAttr = o.geometry.attributes.color;
-    if (!colAttr) return;
-    let r = 0, g = 0, b = 0, n = 0;
-    for (let i = 0; i < colAttr.count; i += 7) { r += colAttr.getX(i); g += colAttr.getY(i); b += colAttr.getZ(i); n++; }
-    if (!n) return;
-    r /= n; g /= n; b /= n;
-    if (!(g > r && g > b)) return; // yeşil karo
-    cands.push({ mesh: o, lum: r + g + b });
+    // 1) ZEMİN: yeşil gövde karoları 7x5 ızgara (200x140 m)
+    const pitchX = 200 / 7, pitchZ = 140 / 5, tileScale = pitchX / 32;
+    for (let gx = -3; gx <= 3; gx++) for (let gz = -2; gz <= 2; gz++) {
+      const v = greenVars[Math.abs(gx * 3 + gz * 7) % greenVars.length];
+      addTile(v, gx * pitchX, -.1, gz * pitchZ, tileScale, Math.floor(trnd() * 4) * Math.PI / 2);
+    }
+
+    // 2) ARSA: sol üst köşede zeytin karolar (ana yolun kuzeybatısı)
+    const parcelPitch = 22.4;
+    for (const px of [-88, -65.6, -43.2]) for (const pz of [-58.8, -36.4]) {
+      if (px + pz > -102) continue; // yolun üstüne arsa taşıma
+      const v = oliveVars[Math.abs(Math.round(px + pz)) % oliveVars.length];
+      addTile(v, px, .45, pz, parcelPitch / 32, Math.floor(trnd() * 4) * Math.PI / 2);
+    }
+
+    // 3) ANA YOL: en uzun beyaz şerit, köşeyi kesen çapraz
+    const roadLen = stripLong.size.x >= stripLong.size.z ? stripLong.size.x : stripLong.size.z;
+    const road = new THREE.Mesh(stripLong.geo, stripLong.mat);
+    const alongX = stripLong.size.x >= stripLong.size.z;
+    road.scale.set(115 / roadLen, 1, 7 / 6);
+    if (!alongX) road.rotation.y = Math.PI / 2;
+    road.position.set(-65, 1.0, -30);
+    road.rotation.y += Math.PI / 4;
+    road.receiveShadow = true;
+    mapGroup.add(road);
+
+    // 4) ARA YOL: en kısa beyaz şerit, ana yoldan avluya
+    const pathLen = stripShort.size.x >= stripShort.size.z ? stripShort.size.x : stripShort.size.z;
+    const path = new THREE.Mesh(stripShort.geo, stripShort.mat);
+    path.scale.set(30 / pathLen, 1, 4.5 / 6);
+    if (stripShort.size.x < stripShort.size.z) path.rotation.y = Math.PI / 2;
+    path.position.set(-41, 1.05, -46);
+    path.receiveShadow = true;
+    mapGroup.add(path);
+
+    // 5) AVLU: evin yeri (fotoğraftaki mavi yuvarlağın yeri) — tek zeytin karo
+    addTile(oliveVars[0], -24, .45, -46, .8, 0);
+  }, undefined, err => {
+    console.warn('Asset yuklenemedi:', err);
+    document.getElementById('msg').textContent = 'Asset açılamadı 😕 bağlantıyı kontrol et';
   });
-  cands.sort((a, b) => a.lum - b.lum);
-  if (cands.length < 3) return;
-  const pick = [cands[0], cands[Math.floor(cands.length / 2)], cands[cands.length - 1]];
-  const baked = [...new Set(pick)].map(c => {
-    const geo = c.mesh.geometry.clone();
-    geo.applyMatrix4(c.mesh.matrixWorld); // dünya konumunu geometriye pişir
-    geo.computeBoundingBox();
-    const bb = geo.boundingBox, ctr = new THREE.Vector3();
-    bb.getCenter(ctr);
-    const lift = (bb.max.y - bb.min.y) * .16; // ana yuzey ~tepenin 0.5 m alti (olculdu), ot uclari yukarida kalsin
-    geo.translate(-ctr.x, -bb.max.y + lift, -ctr.z); // merkezde, ana yuzey ~y=0
-    return { geo, mat: c.mesh.material };
-  });
-  let tseed = 5;
-  const trnd = () => { tseed = (tseed * 16807) % 2147483647; return tseed / 2147483647; };
-  const pitchX = 200 / 7, pitchZ = 140 / 5, tileScale = pitchX / 32;
-  for (let gx = -3; gx <= 3; gx++) for (let gz = -2; gz <= 2; gz++) {
-    const v = baked[Math.abs(gx * 3 + gz * 7) % baked.length];
-    const m = new THREE.Mesh(v.geo, v.mat);
-    m.position.set(gx * pitchX, GY - .6, gz * pitchZ); // karo ana yuzeyi (p90) ~0'a gelir, uclar ~+0.45
-    m.rotation.y = Math.floor(trnd() * 4) * Math.PI / 2;
-    m.scale.setScalar(tileScale);
-    m.castShadow = false;
-    m.receiveShadow = true;
-    tileGroup.add(m);
-  }
-}, undefined, err => console.warn('Asset yuklenemedi, duz zemin kaldi:', err));
-
-/* ---------- OYUN DIŞI: dağlar (oyun alanının çevresi) ---------- */
-function mountain(x, z, r, h, i) {
-  const g = group(scene, 'Mountain', x, -.9, z);
-  const body = mesh(g, new THREE.ConeGeometry(r, h, 6), mountMs[i % 3], 0, h / 2 - .3, 0);
-  body.rotation.y = rnd() * Math.PI;
-  const capH = h * .34;
-  const cap = mesh(g, new THREE.ConeGeometry(r * .4, capH, 6), snowM, 0, h - capH / 2 - .3, 0);
-  cap.rotation.y = body.rotation.y;
 }
-let mi = 0;
-for (let x = -108; x <= 108; x += 11 + rnd() * 5) mountain(x, -84 - rnd() * 7, 7 + rnd() * 5, 11 + rnd() * 10, mi++); // kuzey
-for (let z = -68; z <= 68; z += 11 + rnd() * 5) mountain(-114 - rnd() * 7, z, 7 + rnd() * 5, 11 + rnd() * 10, mi++); // batı
-for (let z = -68; z <= 34; z += 13 + rnd() * 6) mountain(114 + rnd() * 7, z, 7 + rnd() * 5, 10 + rnd() * 9, mi++);  // doğu
-for (let x = -104; x <= -44; x += 14 + rnd() * 6) mountain(x, 84 + rnd() * 6, 6 + rnd() * 4, 7 + rnd() * 6, mi++);  // güneybatı köşesi (önü kapatmaz)
+loadAssetMap();
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
@@ -281,7 +207,7 @@ addEventListener('pointermove', e => {
   updateCamera();
 });
 addEventListener('wheel', e => {
-  zoom = THREE.MathUtils.clamp(zoom + e.deltaY * .07, 10, 95);
+  zoom = THREE.MathUtils.clamp(zoom + e.deltaY * .07, 10, 100);
   resize();
 }, { passive: true });
 
