@@ -18,9 +18,9 @@ Referans ölçek (1 birim = 1 m, mevcut V5 öğeleri):
 - Buğday: ~0.7–0.9 m
 - Römork: 2.0 × 3.2 m, yükseklik ~1.45 m
 - Tarla parseli: 12.6 × 16.6 m
-- Sürülebilir alan: erişilebilen sınırın (±30 m) tamamı toprak karo (60×60 m); dışarısı da dahil yeşillik yok (zemin toprak tonunda)
-- Tarla sürme: pulluk takılıyken bıçaklar yerdeyse geçtiği karolar koyu sürüm rengine döner (sürülmemiş karo açık anız renginde kalır)
-- Ekim/büyüme (mibzer): yerde + hareketliyken geçtiği hücrelere eker (ekili hücre tekrar ekilmez); büyüme 60 sn: yeşil tohum → yarı boy yeşil → olgun buğday; olgun ürün biçerdöverle biçilir, yeşilimsi kare anız kalır ve tekrar ekilebilir; R tarlayı yeniler
+- Sürülebilir alan: erişilebilen sınır (±30 m) içi sürülmemişken yeşil kalır, sürülünce koyu toprağa döner (60×60 m karolar); sınır dışı yeşillik yok (toprak tonunda). Hazır tarla (parsel) bu sistemin dışında, eski hâliyle kalır
+- Tarla sürme: pulluk takılıyken bıçaklar yerdeyse geçtiği karolar koyulaşır; sürülmemiş karo yeşil kalmaya devam eder
+- Ekim/büyüme (mibzer): sadece sürülmüş karoya eker (sürülmemiş yeşile ekmez; ekili hücre tekrar ekilmez); ekilen bitki buğdaydır (buğdayla aynı geometri/sıklık); büyüme 30 sn: yeşil tohum → yarı boy yeşil → olgun buğday; olgun ürün biçerdöverle biçilir, yeşilimsi kare anız kalır ve tekrar ekilebilir; R tarlayı yeniler
 - Traktör: yükseklik 2.8 m'ye ölçekli (model oranı boy ~4.1 m)
 - Pulluk (3 bıçaklı): boy 3.18 m, en 1.0 m (zaten metre)
 - Mibzer: iş genişliği 3.0 m, hazne 2.6 m, göz yüksekliği 1.62 m

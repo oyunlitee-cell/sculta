@@ -228,7 +228,7 @@ sun.shadow.normalBias = .03;
 scene.add(hemi, sun, sun.target);
 
 box(scene, 160, .2, 160, mat('Ground', 0xb98d57), 0, -.1, 0); // erisilebilen sinirin (+-30 m) disi dahil her yer toprak tonunda: yesil yok
-box(scene, 12.6, .06, 16.6, mat('Soil', 0xbb9257), 0, -.02, 0); // kenar seridi surulmemiş aniz tonunda
+box(scene, 12.6, .06, 16.6, mat('Soil', 0xa9632f), 0, -.02, 0); // hazir tarla topragi (degisiklik yok)
 
 const combine = createCombine();
 scene.add(combine.root);
@@ -609,27 +609,19 @@ for (let i = 0; i < COUNT; i++) {
   cells.push({
     x: (i % NX - NX / 2 + .5) * .25 + (Math.random() - .5) * .09,
     z: (Math.floor(i / NX) - NZ / 2 + .5) * .25 + (Math.random() - .5) * .09,
-    h: .85 + Math.random() * .3, r: Math.random() * 3, cut: false, plowed: false, soilVar: (Math.random() - .5) * .06, seededAt: -1, grownFinal: false, goldHex: 0
+    h: .85 + Math.random() * .3, r: Math.random() * 3, cut: false, plowed: false, soilVar: (Math.random() - .5) * .06
   });
   wheat.setColorAt(i, color.setHSL(.115 + Math.random() * .02, .9, .48 + Math.random() * .1));
-  cells[i].goldHex = color.getHex();
 }
 let nowT = 0; // oyun suresi (sn): buyume hesabi
 const _green = new THREE.Color(0x58c62e), _residue = new THREE.Color(0x9aa84f), _cc = new THREE.Color();
-function growthF(age) { if (age >= 60) return 1; if (age <= 0) return .15; return age < 30 ? .15 + .35 * (age / 30) : .5 + .5 * ((age - 30) / 30); } // 0sn: tohum, 30sn: yari boy, 60sn: tam boy
-function cropColorAt(age, goldHex) { const t = age < 30 ? 0 : Math.min(1, (age - 30) / 30); return color.copy(_green).lerp(_cc.setHex(goldHex), t); }
-function drawCell(i) {
+function growthF(age) { if (age >= 30) return 1; if (age <= 0) return .15; return age < 15 ? .15 + .35 * (age / 15) : .5 + .5 * ((age - 15) / 15); } // 0sn: tohum, 15sn: yari boy, 30sn: tam olgun bugday
+function cropColorAt(age, goldHex) { const t = age < 15 ? 0 : Math.min(1, (age - 15) / 15); return color.copy(_green).lerp(_cc.setHex(goldHex), t); }
+function drawCell(i) { // hazir tarla: degisiklik yok (bicilince aniz .13)
   const c = cells[i];
   dummy.position.set(c.x, 0, c.z);
   dummy.rotation.set(0, c.r, 0);
-  if (c.seededAt >= 0) {
-    const age = nowT - c.seededAt;
-    dummy.scale.set(1, c.h * growthF(age), 1);
-    wheat.setColorAt(i, cropColorAt(age, c.goldHex));
-  } else {
-    dummy.scale.set(1, c.cut ? .13 : c.h, 1);
-    wheat.setColorAt(i, _cc.setHex(c.goldHex));
-  }
+  dummy.scale.set(1, c.cut ? .13 : c.h, 1);
   dummy.updateMatrix();
   wheat.setMatrixAt(i, dummy.matrix);
 }
@@ -638,20 +630,22 @@ const TILE_N = 120, TILE_S = .5, TILE_C = TILE_N * TILE_N;
 const soilTiles = new THREE.InstancedMesh(flat(new THREE.BoxGeometry(1, 1, 1)), mat('SoilTile', 0xffffff), TILE_C);
 soilTiles.receiveShadow = true; soilTiles.frustumCulled = false; scene.add(soilTiles);
 const tilePlowed = new Uint8Array(TILE_C), tileVar = new Float32Array(TILE_C);
-const SOIL_UNPLOWED = new THREE.Color(0xc99e5f), SOIL_PLOWED = new THREE.Color(0x6e4525);
+const SOIL_UNPLOWED = new THREE.Color(0x7fc832), SOIL_PLOWED = new THREE.Color(0x6e4525); // surulmermis = yesil, surulmus = koyu toprak
 function drawTile(i) {
-  dummy.position.set(-30 + (i % TILE_N + .5) * TILE_S, tilePlowed[i] ? .03 : .02, -30 + (Math.floor(i / TILE_N) + .5) * TILE_S);
-  dummy.rotation.set(0, 0, 0); dummy.scale.set(TILE_S * .99, .02, TILE_S * .99);
+  const cxp = -30 + (i % TILE_N + .5) * TILE_S, czp = -30 + (Math.floor(i / TILE_N) + .5) * TILE_S;
+  dummy.position.set(cxp, tilePlowed[i] ? .03 : .02, czp);
+  dummy.rotation.set(0, 0, 0);
+  const parcel = Math.abs(cxp) < 6.3 && Math.abs(czp) < 8.3; // hazir tarla karolara dahil degil
+  dummy.scale.set(parcel ? .0001 : TILE_S * .99, .02, parcel ? .0001 : TILE_S * .99);
   dummy.updateMatrix(); soilTiles.setMatrixAt(i, dummy.matrix);
   soilTiles.setColorAt(i, color.copy(tilePlowed[i] ? SOIL_PLOWED : SOIL_UNPLOWED).offsetHSL(0, 0, tileVar[i]));
 }
 for (let i = 0; i < TILE_C; i++) { tileVar[i] = (Math.random() - .5) * .06; drawTile(i); }
 soilTiles.instanceMatrix.needsUpdate = true; if (soilTiles.instanceColor) soilTiles.instanceColor.needsUpdate = true;
 /* Ekili urun: bugdayla ayni siklikta (0.25 m izgara, 240x240) bitki ornekleri; parsel ici parsel hucreleriyle ekilir.
-   Buyume 60 sn: yesil tohum -> yari boy yesil -> olgun bugday. Bicilince yesilimsi kare kalinti (aniz) kalir, tekrar ekilebilir. */
+   Buyume 30 sn: yesil tohum -> yari boy yesil -> olgun bugday. Bicilince yesilimsi kare kalinti (aniz) kalir, tekrar ekilebilir. */
 const CGN = 240, CGC = CGN * CGN;
-const cropSpike = new THREE.CylinderGeometry(.02, .055, .8, 4, 1, true); cropSpike.translate(0, .4, 0);
-const crop = new THREE.InstancedMesh(flat(cropSpike), mat('Crop', 0xffffff), CGC);
+const crop = new THREE.InstancedMesh(stalkGeo, mat('Crop', 0xffffff), CGC); // ekili bitki bugdayin aynisi (isminle: bugday)
 crop.receiveShadow = true; crop.frustumCulled = false; scene.add(crop);
 const cropState = new Uint8Array(CGC), cropTime = new Float32Array(CGC).fill(-1), cropH = new Float32Array(CGC), cropGold = new Uint32Array(CGC), cropRot = new Float32Array(CGC), cropPos = new Float32Array(CGC * 2);
 const activeCrop = [];
@@ -743,7 +737,7 @@ function onRearAttached() {
 function setRear(name) { S.rear = name; S.rearOn = true; S.lift = false; onRearAttached(); }
 function toggleRear() { S.rearOn = !S.rearOn; if (S.rearOn) onRearAttached(); }
 function reset() {
-  cells.forEach((c, i) => { c.cut = false; c.plowed = false; c.seededAt = -1; c.grownFinal = false; drawCell(i); });
+  cells.forEach((c, i) => { c.cut = false; c.plowed = false; drawCell(i); });
   wheat.instanceMatrix.needsUpdate = true;
   for (let i = 0; i < TILE_C; i++) { tilePlowed[i] = 0; drawTile(i); }
   soilTiles.instanceMatrix.needsUpdate = true; soilTiles.instanceColor.needsUpdate = true;
@@ -898,11 +892,11 @@ function update(dt, time) {
     let changed = false;
     for (let i = 0; i < COUNT && S.tank < TANK; i++) {
       const c = cells[i];
-      if (c.cut || (c.seededAt >= 0 && nowT - c.seededAt < 60)) continue; // ekili ama olgunlasmamis hucre bicilemez
+      if (c.cut) continue;
       const dx = c.x - r.position.x, dz = c.z - r.position.z;
       const lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
       if (Math.abs(lx) < 1.6 && lz > 1 && lz < 2.15) {
-        c.cut = changed = true; c.seededAt = -1; c.grownFinal = false;
+        c.cut = changed = true;
         S.tank++;
         S.straw = Math.min(S.straw + 1, 60);
         drawCell(i);
@@ -913,7 +907,7 @@ function update(dt, time) {
     if (changed) wheat.instanceMatrix.needsUpdate = true;
   }
 
-  // Ekili urunu bicme: tabela olgun (60 sn dolmus) ekili hucreyi keser; kalan yesilimsi kare aniz tekrar ekilebilir
+  // Ekili urunu bicme: tabela olgun (30 sn dolmus) ekili hucreyi keser; kalan yesilimsi kare aniz tekrar ekilebilir
   if (driving && veh === 'combine' && S.headerT > .9 && S.spin > 3 && S.tank < TANK) {
     const cs2 = combineScale, sin2 = Math.sin(r.rotation.y), cos2 = Math.cos(r.rotation.y);
     const hx = r.position.x + sin2 * 1.6 * cs2, hz = r.position.z + cos2 * 1.6 * cs2, RR = 1.8 * cs2;
@@ -922,7 +916,7 @@ function update(dt, time) {
     let ch = false;
     for (let iz = iz0; iz <= iz1 && S.tank < TANK; iz++) for (let ix = ix0; ix <= ix1 && S.tank < TANK; ix++) {
       const idx = ix + iz * CGN;
-      if (cropState[idx] !== 1 || nowT - cropTime[idx] < 60) continue;
+      if (cropState[idx] !== 1 || nowT - cropTime[idx] < 30) continue; // 30 snde olgunlasir
       const dx = cropPos[idx * 2] - r.position.x, dz = cropPos[idx * 2 + 1] - r.position.z;
       const lx = dx * cos2 - dz * sin2, lz = dx * sin2 + dz * cos2;
       if (Math.abs(lx) < 1.6 * cs2 && lz > 1 * cs2 && lz < 2.15 * cs2) {
@@ -1072,13 +1066,14 @@ function update(dt, time) {
         const ti = tx + tz * TILE_N;
         if (tilePlowed[ti]) continue;
         const cxp = -30 + (tx + .5) * TILE_S, czp = -30 + (tz + .5) * TILE_S;
+        if (Math.abs(cxp) < 6.3 && Math.abs(czp) < 8.3) continue; // hazir tarlaya dokunma
         if (Math.abs(cxp - bw.x) < .34 && Math.abs(czp - bw.z) < .34) { tilePlowed[ti] = 1; soiled = true; drawTile(ti); }
       }
       for (let i = 0; i < COUNT; i++) {
         const c = cells[i];
-        if (c.cut && c.seededAt < 0) continue;
+        if (c.cut) continue;
         if (Math.abs(c.x - bw.x) < .2 && Math.abs(c.z - bw.z) < .2) {
-          c.cut = true; c.seededAt = -1; c.grownFinal = false; soiled = true; drawCell(i);
+          c.cut = true; soiled = true; drawCell(i); // pulluk hazir tarlanin bugdayini devirir
         }
       }
     }
@@ -1089,11 +1084,6 @@ function update(dt, time) {
     const syaw = seederRoot.rotation.y, sn = Math.sin(syaw), cs = Math.cos(syaw), tsp = tractorScale;
     const inSeedRect = (wx, wz) => { const dx = wx - seederRoot.position.x, dz = wz - seederRoot.position.z; const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; return Math.abs(lx) < 1.56 * tsp && lz > -.2 * tsp && lz < .85 * tsp; };
     let seededAny = false;
-    for (let i = 0; i < COUNT; i++) { // parsel: aniz hucreye ekim (ayaktaki/ekili bugdaya dokunmaz)
-      const c = cells[i];
-      if (!c.cut || c.seededAt >= 0) continue;
-      if (inSeedRect(c.x, c.z)) { c.seededAt = nowT; c.cut = false; c.grownFinal = false; seededAny = true; drawCell(i); }
-    }
     const scx = seederRoot.position.x, scz = seederRoot.position.z;
     const ix0 = Math.max(0, Math.floor((scx - 2.2 + 30) / .25)), ix1 = Math.min(CGN - 1, Math.floor((scx + 2.2 + 30) / .25));
     const iz0 = Math.max(0, Math.floor((scz - 2.2 + 30) / .25)), iz1 = Math.min(CGN - 1, Math.floor((scz + 2.2 + 30) / .25));
@@ -1101,32 +1091,27 @@ function update(dt, time) {
       const idx = ix + iz * CGN;
       if (cropState[idx] === 1) continue; // ekili: tekrar ekme, ekstra bitki yok
       const wx = cropPos[idx * 2], wz = cropPos[idx * 2 + 1];
-      if (Math.abs(wx) < 6.3 && Math.abs(wz) < 8.3) continue; // parsel ici parsel hucreleriyle ekilir
+      if (Math.abs(wx) < 6.3 && Math.abs(wz) < 8.3) continue; // hazir tarlaya ekim yok
+      const tti = Math.max(0, Math.min(TILE_N - 1, Math.floor((wx + 30) / TILE_S))) + Math.max(0, Math.min(TILE_N - 1, Math.floor((wz + 30) / TILE_S))) * TILE_N;
+      if (!tilePlowed[tti]) continue; // sadece surulmus karoya ekim (surulmermis yesile ekme yok)
       if (inSeedRect(wx, wz)) { cropState[idx] = 1; cropTime[idx] = nowT; activeCrop.push(idx); seededAny = true; drawCrop(idx); }
     }
-    if (seededAny) { crop.instanceMatrix.needsUpdate = true; crop.instanceColor.needsUpdate = true; wheat.instanceMatrix.needsUpdate = true; if (wheat.instanceColor) wheat.instanceColor.needsUpdate = true; }
+    if (seededAny) { crop.instanceMatrix.needsUpdate = true; crop.instanceColor.needsUpdate = true; }
   }
   { const dT = (T.dist || 0) - (T.lastTractorDist || 0); T.lastTractorDist = T.dist || 0; if (S.rearOn && S.rear === 'plow' && S.liftT < .5) T.plowDist = (T.plowDist || 0) + dT; }
   if (plowWheelRig && S.rearOn && S.rear === 'plow') applyWheelRig(plowWheelRig, -(T.plowDist || 0) / tractorScale); // govde pi donuk: yon tersi duzeltildi
   if (S.rearOn && S.rear === 'seeder' && S.liftT < .5) seederRollers.forEach(o => { o.g.rotation.x -= T.speed * dt / (o.r * tractorScale); }); // ters donus duzeltildi (govde pi donuk)
 
-  // Buyume: ekili hucreler 60 saniyede tam boya ulasir (yesil tohum -> yari boy yesil -> olgun bugday)
+  // Buyume: ekili hucreler 30 saniyede tam olgun bugdaya donusur (yesil tohum -> yari boy yesil -> olgun bugday)
   {
     let gUpd = false;
-    for (let i = 0; i < COUNT; i++) {
-      const c = cells[i];
-      if (c.seededAt < 0) continue;
-      const age = nowT - c.seededAt;
-      if (age < 60) { drawCell(i); gUpd = true; }
-      else if (!c.grownFinal) { c.grownFinal = true; drawCell(i); gUpd = true; }
-    }
     for (let k = activeCrop.length - 1; k >= 0; k--) {
       const idx = activeCrop[k];
       if (cropState[idx] !== 1) { activeCrop[k] = activeCrop[activeCrop.length - 1]; activeCrop.pop(); continue; }
       drawCrop(idx); gUpd = true;
-      if (nowT - cropTime[idx] >= 60) { activeCrop[k] = activeCrop[activeCrop.length - 1]; activeCrop.pop(); }
+      if (nowT - cropTime[idx] >= 30) { activeCrop[k] = activeCrop[activeCrop.length - 1]; activeCrop.pop(); }
     }
-    if (gUpd) { wheat.instanceMatrix.needsUpdate = true; if (wheat.instanceColor) wheat.instanceColor.needsUpdate = true; crop.instanceMatrix.needsUpdate = true; crop.instanceColor.needsUpdate = true; }
+    if (gUpd) { crop.instanceMatrix.needsUpdate = true; crop.instanceColor.needsUpdate = true; }
   }
 
   // Kamera ve arayüz
