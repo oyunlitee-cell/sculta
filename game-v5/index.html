@@ -695,8 +695,10 @@ function reset() {
 /* Boyut varyantlari: 0 = orijinal düzen (hicbir sey degismez), 1 = buyuk bicerdöver, 2 = kucuk traktor (V tusu / panel butonu) */
 const SIZE_VARIANTS = [
   { name: 'Orijinal düzen', combine: 1, tractor: 1 },
-  { name: 'Büyük biçerdöver ×1.5', combine: 1.5, tractor: 1 },
-  { name: 'Küçük traktör ×0.7', combine: 1, tractor: 0.7 }
+  { name: 'Biraz küçük traktör ×0.85', combine: 1, tractor: 0.85 },
+  { name: 'Biraz büyük biçerdöver ×1.25', combine: 1.25, tractor: 1 },
+  { name: 'Küçük traktör ×0.7', combine: 1, tractor: 0.7 },
+  { name: 'Büyük biçerdöver ×1.5', combine: 1.5, tractor: 1 }
 ];
 let sizeVariant = 0, combineScale = 1, tractorScale = 1;
 function applySizeVariant(i) {
