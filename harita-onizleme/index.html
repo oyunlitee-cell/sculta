@@ -95,9 +95,9 @@ const snowM   = mat('Snow', 0xffffff);
 const flatOn = m => { m.castShadow = false; return m; };
 
 /* ---------- OYUN ALANI: 200x140 m çimen ---------- */
-flatOn(box(scene, 216, .3, 156, soilM, 0, -.22, 0));            // kenar toprağı (dış halka)
-flatOn(box(scene, 200, .3, 140, grassM, 0, -.53, 0));           // yedek duz zemin (karolarin alti, ustu -0.38)
-const GY = -.28; // asset karo yuzeyi seviyesi (arastirma: karo tepesi 0'a cekilip -0.30'a oturtulur)
+flatOn(box(scene, 216, .3, 156, soilM, 0, -.8, 0));            // kenar topragi (ustu -0.65)            // kenar toprağı (dış halka)
+flatOn(box(scene, 200, .3, 140, grassM, 0, -.75, 0));           // yedek duz zemin (karolarin alti, ustu -0.6)           // yedek duz zemin (karolarin alti, ustu -0.38)
+const GY = .5; // karo yuzeyinin (p90) ~0.5 m ustu: tumsekler yollara/binalara batmasin diye tabanlar buradan asagi uzanir
 
 // çimen ton yamaları (canlı oyun deseni)
 for (let i = 0; i < 80; i++) {
@@ -112,21 +112,21 @@ for (let i = 0; i < 80; i++) {
 
 /* ---------- ANA YOL: köşeyi kesen siyah yol (7.5 m) ---------- */
 const ROAD_C = [-47.5, -47.5];
-const road = flatOn(box(scene, 112, .07, 7.5, asphaltM, ROAD_C[0], GY + .01, ROAD_C[1]));
+const road = flatOn(box(scene, 112, 1.1, 7.5, asphaltM, ROAD_C[0], GY - .5, ROAD_C[1]));
 road.rotation.y = Math.PI / 4;
 const dir = [Math.SQRT1_2, -Math.SQRT1_2], perp = [Math.SQRT1_2, Math.SQRT1_2];
 for (const s of [-3.35, 3.35]) {
-  const e = flatOn(box(scene, 112, .02, .18, lineWM, ROAD_C[0] + perp[0] * s, GY + .055, ROAD_C[1] + perp[1] * s));
+  const e = flatOn(box(scene, 112, .02, .18, lineWM, ROAD_C[0] + perp[0] * s, GY + .07, ROAD_C[1] + perp[1] * s));
   e.rotation.y = Math.PI / 4;
 }
 for (let t = -51; t <= 51; t += 6) {
   if (Math.abs(t) < 5) continue;
-  const d = flatOn(box(scene, 3, .02, .3, lineYM, ROAD_C[0] + dir[0] * t, GY + .055, ROAD_C[1] + dir[1] * t));
+  const d = flatOn(box(scene, 3, .02, .3, lineYM, ROAD_C[0] + dir[0] * t, GY + .07, ROAD_C[1] + dir[1] * t));
   d.rotation.y = Math.PI / 4;
 }
 // toprak yol: ana yoldan çiftlik evine
-flatOn(box(scene, 16.5, .05, 4, dirtM, -39.5, GY + .015, -46));
-for (const s of [-.95, .95]) flatOn(box(scene, 16.5, .02, .55, rutM, -39.5, GY + .05, -46 + s));
+flatOn(box(scene, 16.5, 1.0, 4, dirtM, -39.5, GY - .45, -46));
+for (const s of [-.95, .95]) flatOn(box(scene, 16.5, .02, .55, rutM, -39.5, GY + .06, -46 + s));
 
 /* ---------- FOTOĞRAFTAKİ DÜZEN: gri taşlık köşe + restoranın çimen arsası ---------- */
 const stonyM = mat('StonyGround', 0xa3a39e, { side: THREE.DoubleSide });
@@ -165,8 +165,8 @@ function gableRoof(w, len, h) {
 
 /* ---------- RESTORAN: çimenin üstünde (alt zemin çimen) ---------- */
 const rest = group(scene, 'Restaurant', -60, GY, -59);
-box(rest, 18.4, .35, 7.4, stoneMs[1], 0, .17, 0);
-box(rest, 18, 3.6, 7, wallM, 0, 2.05, 0);
+box(rest, 18.4, 1.1, 7.4, stoneMs[1], 0, -.35, 0); // temel: tumseklere batacak kadar asagi uzanir
+box(rest, 18, 3.6, 7, wallM, 0, 1.95, 0);
 mesh(rest, gableRoof(8.4, 19, 2.4), roofM, 0, 3.85, 0);
 box(rest, 19.1, .16, .34, roofDarkM, 0, 6.29, 0);
 box(rest, .8, 1.8, .8, chimM, 6, 6.15, 0);
@@ -176,8 +176,8 @@ box(rest, 4.4, .8, .12, roofDarkM, 0, 3.4, 3.56);
 
 /* ---------- ÇİFTLİK EVİ: kare, toprak yolun sonunda ---------- */
 const farm = group(scene, 'Farmhouse', -30, GY, -46);
-box(farm, 10.4, .35, 10.4, stoneMs[1], 0, .17, 0);
-box(farm, 10, 3.4, 10, wallM, 0, 1.95, 0);
+box(farm, 10.4, 1.1, 10.4, stoneMs[1], 0, -.35, 0);
+box(farm, 10, 3.4, 10, wallM, 0, 1.85, 0);
 mesh(farm, gableRoof(11.4, 11.4, 3.0), roofM, 0, 3.65, 0);
 box(farm, 11.5, .16, .34, roofDarkM, 0, 6.69, 0);
 box(farm, .9, 2.0, .9, chimM, -3, 6.25, 0);
@@ -231,7 +231,7 @@ new GLTFLoader().load(encodeURI('assets/zemın kaplaması.glb'), gltf => {
   for (let gx = -3; gx <= 3; gx++) for (let gz = -2; gz <= 2; gz++) {
     const v = baked[Math.abs(gx * 3 + gz * 7) % baked.length];
     const m = new THREE.Mesh(v.geo, v.mat);
-    m.position.set(gx * pitchX, GY - .18, gz * pitchZ);
+    m.position.set(gx * pitchX, GY - .6, gz * pitchZ); // karo ana yuzeyi (p90) ~0'a gelir, uclar ~+0.45
     m.rotation.y = Math.floor(trnd() * 4) * Math.PI / 2;
     m.scale.setScalar(tileScale);
     m.castShadow = false;
@@ -242,7 +242,7 @@ new GLTFLoader().load(encodeURI('assets/zemın kaplaması.glb'), gltf => {
 
 /* ---------- OYUN DIŞI: dağlar (oyun alanının çevresi) ---------- */
 function mountain(x, z, r, h, i) {
-  const g = group(scene, 'Mountain', x, 0, z);
+  const g = group(scene, 'Mountain', x, -.9, z);
   const body = mesh(g, new THREE.ConeGeometry(r, h, 6), mountMs[i % 3], 0, h / 2 - .3, 0);
   body.rotation.y = rnd() * Math.PI;
   const capH = h * .34;
