@@ -319,10 +319,10 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
   wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   scene.add(wrap); tractorRoot = wrap;
   try {
-    wrap.traverse(o => { if (o.isMesh && o.name.includes('YELLOW')) { o.material = o.material.clone(); o.material.color.setHex(0xe5322b); } if (o.isMesh && o.name.includes('glass')) { o.material = o.material.clone(); o.material.color.setHex(0x34506b); } });
+    wrap.traverse(o => { if (o.isMesh && o.name.includes('YELLOW')) { o.material = o.material.clone(); o.material.color.setHex(0xe5322b); } if (o.isMesh && o.name.includes('glass')) { o.material = o.material.clone(); o.material.color.setHex(0x63b3e0); } });
     const hitchMat = new THREE.MeshStandardMaterial({ color: 0x555b63, roughness: .6, metalness: .35 });
-    const drawbar = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, 1.05), hitchMat); drawbar.position.set(0, .55, -2.5); drawbar.castShadow = true; wrap.add(drawbar);
-    const pin = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .3, 8), hitchMat); pin.position.set(0, .55, -3.0); pin.castShadow = true; wrap.add(pin);
+    const drawbar = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, 1.05), hitchMat); drawbar.position.set(0, .95, -2.5); drawbar.castShadow = true; wrap.add(drawbar);
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .55, 8), hitchMat); pin.position.set(0, .95, -3.0); pin.castShadow = true; wrap.add(pin);
     wheelRig = makeWheelRig(wrap, wrap, ['tires', 'BLACk'], 'quad');
     wrap.traverse(o => { if (o.isMesh && o.name.includes('WHITE')) { o.material = o.material.clone(); o.material.emissive.setHex(0xffdd99); o.material.emissiveIntensity = 0; tractorLightMat = o.material; } });
     tractorSpots = [-0.35, 0.35].map(x => { const sp = new THREE.SpotLight(0xffe2a0, 0, 16, .55, .6, 1.4); sp.position.set(x, 1.35, 1.85); sp.target.position.set(x * 1.6, 0, 7); wrap.add(sp, sp.target); return sp; });
@@ -338,7 +338,7 @@ tLoader.load('assets/plow_lowpoly.glb', g => {
   wrap.rotation.y = Math.PI;
   wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   scene.add(wrap); plowRoot = wrap;
-  model.traverse(o => { if (o.isMesh && o.material && o.material.color) o.material.color.setHex(0xd9905f); });
+  model.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material.map = null; o.material.color.setHex(0xf0641e); o.material.needsUpdate = true; } });
   plowWheelRig = makeWheelRig(plowPitch, plowPitch, ['Wheel'], 'single');
 }, undefined, e => console.warn('Pulluk yuklenemedi', e));
 
