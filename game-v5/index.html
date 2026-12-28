@@ -34,6 +34,7 @@
   <button data-k="lights">L · Farlar</button>
   <button data-k="night">N · Gece</button>
   <button data-k="plow" class="only-tractor">H · Pulluğu kaldır/indir</button>
+  <button data-k="plowAttach" class="only-tractor">C · Pulluğu bağla/çıkar</button>
   <button id="reset">R · Tarlayı yenile</button>
   <button id="export" class="only-combine">GLB olarak indir</button>
 </div>
@@ -257,7 +258,7 @@ function makeWheelRig(root, stopAt, names, mode){
         const x = b0[i*3], z = b0[i*3+2];
         if (Math.sign(z) === fs && Math.sign(x) === ss) pts.push([x, b0[i*3+1], z]);
       }
-      if (pts.length) addCenter(pts);
+      if (pts.length) { addCenter(pts); centers[centers.length - 1].front = fs === 1; }
     }
   } else {
     const pts = [];
@@ -278,7 +279,7 @@ function makeWheelRig(root, stopAt, names, mode){
   }
   return { parts, centers };
 }
-function applyWheelRig(rig, dist){
+function applyWheelRig(rig, dist, steer){
   if (!rig) return;
   const v = new THREE.Vector3();
   for (const part of rig.parts) {
@@ -287,9 +288,15 @@ function applyWheelRig(rig, dist){
       const zn = part.zone[i];
       if (!zn) continue;
       const c = rig.centers[zn - 1], a = dist / c.r;
-      const dy = part.base[i*3+1] - c.y, dz = part.base[i*3+2] - c.z;
+      let vx = part.base[i*3]; const vy = part.base[i*3+1]; let vz = part.base[i*3+2];
+      if (steer && c.front) {
+        const dx = vx - c.x, dz = vz - c.z, cs2 = Math.cos(steer), sn2 = Math.sin(steer);
+        vx = c.x + dx * cs2 + dz * sn2;
+        vz = c.z - dx * sn2 + dz * cs2;
+      }
+      const dy = vy - c.y, dz = vz - c.z;
       const cs = Math.cos(a), sn = Math.sin(a);
-      v.set(part.base[i*3], c.y + dy * cs - dz * sn, c.z + dy * sn + dz * cs).applyMatrix4(part.Minv);
+      v.set(vx, c.y + dy * cs - dz * sn, c.z + dy * sn + dz * cs).applyMatrix4(part.Minv);
       posAttr.setXYZ(i, v.x, v.y, v.z);
     }
     posAttr.needsUpdate = true;
@@ -312,6 +319,10 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
   wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   scene.add(wrap); tractorRoot = wrap;
   try {
+    wrap.traverse(o => { if (o.isMesh && o.name.includes('YELLOW')) { o.material = o.material.clone(); o.material.color.setHex(0xe5322b); } if (o.isMesh && o.name.includes('glass')) { o.material = o.material.clone(); o.material.color.setHex(0x34506b); } });
+    const hitchMat = new THREE.MeshStandardMaterial({ color: 0x555b63, roughness: .6, metalness: .35 });
+    const drawbar = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, 1.05), hitchMat); drawbar.position.set(0, .55, -2.5); drawbar.castShadow = true; wrap.add(drawbar);
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .3, 8), hitchMat); pin.position.set(0, .55, -3.0); pin.castShadow = true; wrap.add(pin);
     wheelRig = makeWheelRig(wrap, wrap, ['tires', 'BLACk'], 'quad');
     wrap.traverse(o => { if (o.isMesh && o.name.includes('WHITE')) { o.material = o.material.clone(); o.material.emissive.setHex(0xffdd99); o.material.emissiveIntensity = 0; tractorLightMat = o.material; } });
     tractorSpots = [-0.35, 0.35].map(x => { const sp = new THREE.SpotLight(0xffe2a0, 0, 16, .55, .6, 1.4); sp.position.set(x, 1.35, 1.85); sp.target.position.set(x * 1.6, 0, 7); wrap.add(sp, sp.target); return sp; });
@@ -320,13 +331,14 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
 tLoader.load('assets/plow_lowpoly.glb', g => {
   const model = g.scene;
   const bx = new THREE.Box3().setFromObject(model);
-  model.position.set(-(bx.min.x+bx.max.x)/2, -bx.min.y, -(bx.min.z+bx.max.z)/2); // zaten metre: boy 3.18m, en 1.0m
+  model.position.set(-(bx.min.x+bx.max.x)/2, -bx.min.y - 0.55, -(bx.min.z+bx.max.z)/2 + 1.55); // pivot ceki noktasinda; model zaten metre
   const wrap = new THREE.Group();
-  plowPitch = new THREE.Group(); plowPitch.add(model); wrap.add(plowPitch);
+  plowPitch = new THREE.Group(); plowPitch.position.set(0, 0.55, -1.55); plowPitch.add(model); wrap.add(plowPitch);
   wrap.position.set(-8, 0, -9.6);
   wrap.rotation.y = Math.PI;
   wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   scene.add(wrap); plowRoot = wrap;
+  model.traverse(o => { if (o.isMesh && o.material && o.material.color) o.material.color.setHex(0xd9905f); });
   plowWheelRig = makeWheelRig(plowPitch, plowPitch, ['Wheel'], 'single');
 }, undefined, e => console.warn('Pulluk yuklenemedi', e));
 
@@ -415,7 +427,7 @@ function updateParticles(dt) {
 
 /* ---------- DURUM VE KONTROLLER ---------- */
 const TANK = 1200, TRAILER = 3000;
-const S = { header: false, thresher: false, pipe: false, unload: false, lights: false, night: false, plow: false, plowT: 0,
+const S = { header: false, thresher: false, pipe: false, unload: false, lights: false, night: false, plow: false, plowT: 0, plowAttach: true,
   tank: 0, trailer: 0, speed: 0, steer: 0, headerT: 0, pipeT: 0, spin: 0, straw: 0 };
 let veh = 'combine', driving = false;
 const freeCam = { x: -4, z: -6 };
@@ -443,7 +455,7 @@ function reset() {
   combine.root.position.set(0, 0, -11);
   combine.root.rotation.y = 0;
 }
-const hot = { KeyQ: 'header', KeyE: 'thresher', KeyF: 'pipe', KeyG: 'unload', KeyL: 'lights', KeyN: 'night', KeyH: 'plow' };
+const hot = { KeyQ: 'header', KeyE: 'thresher', KeyF: 'pipe', KeyG: 'unload', KeyL: 'lights', KeyN: 'night', KeyH: 'plow', KeyC: 'plowAttach' };
 addEventListener('keydown', e => {
   if (e.code.startsWith('Arrow')) e.preventDefault();
   if (!e.repeat && !e.ctrlKey && !e.metaKey) {
@@ -511,8 +523,10 @@ function update(dt, time) {
   if (!driving) {
     S.speed = approach(S.speed, 0, dt * 4);
     T.speed = approach(T.speed, 0, dt * 4);
+    T.steer = approach(T.steer || 0, 0, dt * 6);
   } else if (veh === 'tractor' && tractorRoot) {
     T.speed = approach(T.speed, gas * (gas < 0 ? 2.2 : 4.5), dt * 4);
+    T.steer = approach(T.steer || 0, turn * .5, dt * 6);
     tractorRoot.rotation.y += T.speed / 2.2 * Math.tan(turn * .55) * dt;
     tractorRoot.position.x = THREE.MathUtils.clamp(tractorRoot.position.x + Math.sin(tractorRoot.rotation.y) * T.speed * dt, -30, 30);
     tractorRoot.position.z = THREE.MathUtils.clamp(tractorRoot.position.z + Math.cos(tractorRoot.rotation.y) * T.speed * dt, -30, 30);
@@ -594,9 +608,9 @@ function update(dt, time) {
   scene.background = color.set(S.night ? 0x14243a : 0x7fc832).clone();
 
   // Pulluk traktorun arkasini takip eder
-  if (plowRoot && tractorRoot) {
+  if (plowRoot && tractorRoot && S.plowAttach) {
     const ty = tractorRoot.rotation.y;
-    world.set(tractorRoot.position.x - Math.sin(ty) * 3.55, 0, tractorRoot.position.z - Math.cos(ty) * 3.55);
+    world.set(tractorRoot.position.x - Math.sin(ty) * 3.8, 0, tractorRoot.position.z - Math.cos(ty) * 3.8);
     plowRoot.position.lerp(world, Math.min(1, dt * 6));
     let dy = (ty + Math.PI) - plowRoot.rotation.y;
     while (dy > Math.PI) dy -= 2 * Math.PI;
@@ -604,8 +618,8 @@ function update(dt, time) {
     plowRoot.rotation.y += dy * Math.min(1, dt * 5);
   }
 
-  if (wheelRig) applyWheelRig(wheelRig, T.dist || 0);
-  if (plowPitch) { S.plowT = approach(S.plowT, S.plow ? 1 : 0, dt * 1.5); plowPitch.rotation.x = -0.22 * S.plowT; }
+  if (wheelRig) applyWheelRig(wheelRig, T.dist || 0, T.steer || 0);
+  if (plowPitch) { S.plowT = approach(S.plowT, (S.plow && S.plowAttach) ? 1 : 0, dt * 1.5); plowPitch.rotation.x = -0.22 * S.plowT; }
   if (plowWheelRig) applyWheelRig(plowWheelRig, T.dist || 0);
 
   // Kamera ve arayüz
