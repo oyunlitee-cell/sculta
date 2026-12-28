@@ -20,3 +20,6 @@ Referans ölçek (1 birim = 1 m, mevcut V5 öğeleri):
 - Tarla parseli: 12.6 × 16.6 m
 - Traktör: yükseklik 2.8 m'ye ölçekli (model oranı boy ~4.1 m)
 - Pulluk (3 bıçaklı): boy 3.18 m, en 1.0 m (zaten metre)
+- Mibzer: iş genişliği 3.0 m, hazne 2.6 m, göz yüksekliği 1.62 m
+- Kasa/römork: 2.0 × 3.2 m, çeki dili 2.8 m
+- Arka bağlantı: standart üç nokta (üst göz + iki alt pim, kollar pimlere her kare bağlanır) + çeki dili pimi; takılabilen aletler: pulluk, mibzer (monteli), kasa (çekili)
