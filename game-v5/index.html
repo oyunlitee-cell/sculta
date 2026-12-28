@@ -42,7 +42,7 @@
   <button id="rearCrate" class="only-tractor">Kasa tak</button>
   <button id="reset">R · Tarlayı yenile</button>
   <div style="margin-top:8px">🚜 <b>Traktör boyu</b><br>
-    <button class="sz" data-tscale="0.7" title="Traktör ×0.7">Küçük</button><button class="sz" data-tscale="0.85" title="Traktör ×0.85">Biraz Küçük</button><button class="sz on" data-tscale="1" title="Traktör ×1 (orijinal)">Normal Boy</button></div>
+    <button class="sz" data-tscale="0.7" title="Traktör ×0.7">Küçük</button><button class="sz on" data-tscale="0.85" title="Traktör ×0.85">Biraz Küçük</button><button class="sz" data-tscale="1" title="Traktör ×1 (orijinal)">Normal Boy</button></div>
   <div style="margin-top:6px">🌾 <b>Biçerdöver boyu</b><br>
     <button class="sz on" data-cscale="1" title="Biçerdöver ×1 (orijinal)">Normal Boy</button><button class="sz" data-cscale="1.25" title="Biçerdöver ×1.25">Biraz Büyük</button><button class="sz" data-cscale="1.5" title="Biçerdöver ×1.5">Büyük</button></div>
   <button id="export" class="only-combine">GLB olarak indir</button>
@@ -379,7 +379,7 @@ function rearHit(pt) {
 }
 function clearanceHitMounted(rel, hitch, samples, pitchAng) {
   for (const sm of samples) {
-    _cp.set(sm[0] - hitch.x, sm[1] - hitch.y, sm[2] - hitch.z);
+    _cp.set(sm[0] - hitch.x, sm[1] - hitch.y, sm[2] - hitch.z).multiplyScalar(tractorScale); // alet traktorle ayni olcekte
     _cp.applyAxisAngle(X_AXIS, pitchAng).applyAxisAngle(Y_UP, Math.PI + rel).addScaledVector(TRACTOR_HITCH, tractorScale);
     if (rearHit(_cp)) return true;
   }
@@ -387,7 +387,7 @@ function clearanceHitMounted(rel, hitch, samples, pitchAng) {
 }
 function clearanceHitCrate(rel) {
   for (const sm of CRATE_SAMPLES) {
-    _cp.set(sm[0] - CRATE_HITCH_LOCAL.x, sm[1] - CRATE_HITCH_LOCAL.y, sm[2] - CRATE_HITCH_LOCAL.z);
+    _cp.set(sm[0] - CRATE_HITCH_LOCAL.x, sm[1] - CRATE_HITCH_LOCAL.y, sm[2] - CRATE_HITCH_LOCAL.z).multiplyScalar(tractorScale); // kasa da ayni olcekte
     _cp.applyAxisAngle(Y_UP, rel).addScaledVector(DRAWBAR_PIN, tractorScale);
     if (rearHit(_cp)) return true;
   }
@@ -704,7 +704,7 @@ const SIZE_VARIANTS = [
   { name: 'Küçük traktör ×0.7', combine: 1, tractor: 0.7 },
   { name: 'Büyük biçerdöver ×1.5', combine: 1.5, tractor: 1 }
 ];
-let sizeVariant = 0, combineScale = 1, tractorScale = 1;
+let sizeVariant = 1, combineScale = 1, tractorScale = 0.85; // varsayilan: traktor Biraz Kucuk (aletler de ayni olcekte, asagida)
 function syncSizeButtons() {
   document.querySelectorAll('[data-tscale]').forEach(b => b.classList.toggle('on', parseFloat(b.dataset.tscale) === tractorScale));
   document.querySelectorAll('[data-cscale]').forEach(b => b.classList.toggle('on', parseFloat(b.dataset.cscale) === combineScale));
@@ -865,7 +865,7 @@ function update(dt, time) {
   // Boşaltma: boru römorkun üstündeyse yükü doldurur
   if (driving && veh === 'combine' && S.unload && S.pipeT > .98) {
     combine.spout.getWorldPosition(world);
-    const over = Math.abs(world.x - trailer.position.x) < .9 && Math.abs(world.z - trailer.position.z) < 1.55;
+    const over = Math.abs(world.x - trailer.position.x) < .9 * tractorScale && Math.abs(world.z - trailer.position.z) < 1.55 * tractorScale;
     const amount = Math.min(S.tank, 220 * dt, over ? TRAILER - S.trailer : Infinity);
     S.tank -= amount;
     if (over) S.trailer += amount;
@@ -888,6 +888,9 @@ function update(dt, time) {
   scene.background = color.set(S.night ? 0x14243a : 0x7fc832).clone();
 
   // Arka aletler: monteliler (pulluk/mibzer) birebir baglanir; kasa ceki dilinden mafsalli cekilir (bosluk sifir)
+  if (plowRoot) plowRoot.scale.setScalar(tractorScale); // takilan aletler traktorle ayni oranda (per-frame: tahta degisincede birlikte)
+  if (seederRoot) seederRoot.scale.setScalar(tractorScale);
+  trailer.scale.setScalar(tractorScale);
   const mounted = !!(S.rearOn && tractorRoot && (S.rear === 'plow' || S.rear === 'seeder'));
   if (rearArms) rearArms.group.visible = mounted;
   if (mounted) {
@@ -906,7 +909,7 @@ function update(dt, time) {
       if (dt > 0) {
         const nx = Math.cos(st.yaw), nz = -Math.sin(st.yaw);
         const vx = (_hitchW.x - st.prevH.x) / dt, vz = (_hitchW.z - st.prevH.z) / dt;
-        st.yaw -= (vx * nx + vz * nz) / IMPL_L[S.rear] * dt; // govde gozun arka tarafinda: isaret kasanin tersi
+        st.yaw -= (vx * nx + vz * nz) / (IMPL_L[S.rear] * tractorScale) * dt; // govde gozun arka tarafinda: isaret kasanin tersi
         let rel = st.yaw - (ty + Math.PI);
         while (rel > Math.PI) rel -= 2 * Math.PI;
         while (rel < -Math.PI) rel += 2 * Math.PI;
@@ -921,7 +924,7 @@ function update(dt, time) {
       { let guard = 0; while (guard++ < 10 && clearanceHitMounted(wrapAngle(st.yaw - (ty + Math.PI)), impl.hitch, impl.samples, impl.pitch.rotation.x)) { const r0 = wrapAngle(st.yaw - (ty + Math.PI)) * .85; st.yaw = ty + Math.PI + r0; } }
       st.prevH.copy(_hitchW);
       impl.root.rotation.y = st.yaw;
-      _hitchR.copy(impl.hitch).applyAxisAngle(Y_UP, impl.root.rotation.y);
+      _hitchR.copy(impl.hitch).multiplyScalar(tractorScale).applyAxisAngle(Y_UP, impl.root.rotation.y);
       impl.root.position.copy(_hitchW).sub(_hitchR);
       impl.root.position.y -= .01 * (1 - S.liftT); // indirince 1cm yere basar (temas hissi)
       impl.root.updateMatrixWorld(true);
@@ -946,18 +949,18 @@ function update(dt, time) {
     if (dt > 0) {
       const nx = Math.cos(crateYaw), nz = -Math.sin(crateYaw);
       const vx = (_hitchW.x - prevHitchW.x) / dt, vz = (_hitchW.z - prevHitchW.z) / dt;
-      crateYaw += (vx * nx + vz * nz) / CRATE_HITCH_LEN * dt;
+      crateYaw += (vx * nx + vz * nz) / (CRATE_HITCH_LEN * tractorScale) * dt;
     }
     { const relMax = Math.max(-1.45, Math.min(1.45, wrapAngle(crateYaw - ty))); crateYaw = ty + relMax; }
     { let guard = 0; while (guard++ < 12 && clearanceHitCrate(wrapAngle(crateYaw - ty))) crateYaw = ty + wrapAngle(crateYaw - ty) * .85; }
     prevHitchW.copy(_hitchW);
     const cu = new THREE.Vector3(Math.sin(crateYaw), 0, Math.cos(crateYaw));
-    trailer.position.set(_hitchW.x - cu.x * CRATE_HITCH_LEN, 0, _hitchW.z - cu.z * CRATE_HITCH_LEN);
+    trailer.position.set(_hitchW.x - cu.x * CRATE_HITCH_LEN * tractorScale, 0, _hitchW.z - cu.z * CRATE_HITCH_LEN * tractorScale);
     trailer.rotation.y = crateYaw;
     trailer.updateMatrixWorld(true);
     if (prevAxleW && dt > 0) {
       const sp = ((trailer.position.x - prevAxleW.x) * cu.x + (trailer.position.z - prevAxleW.z) * cu.z) / dt;
-      crateWheels.forEach(w => { w.rotation.x += sp * dt / .4; });
+      crateWheels.forEach(w => { w.rotation.x += sp * dt / (.4 * tractorScale); });
     }
     if (!prevAxleW) prevAxleW = new THREE.Vector3();
     prevAxleW.copy(trailer.position);
@@ -977,8 +980,8 @@ function update(dt, time) {
     setLink(plowArm, _v3, plowWheelGroup.position);
   }
   { const dT = (T.dist || 0) - (T.lastTractorDist || 0); T.lastTractorDist = T.dist || 0; if (S.rearOn && S.rear === 'plow' && S.liftT < .5) T.plowDist = (T.plowDist || 0) + dT; }
-  if (plowWheelRig && S.rearOn && S.rear === 'plow') applyWheelRig(plowWheelRig, -(T.plowDist || 0)); // govde pi donuk: yon tersi duzeltildi
-  if (S.rearOn && S.rear === 'seeder' && S.liftT < .5) seederRollers.forEach(o => { o.g.rotation.x -= T.speed * dt / o.r; }); // ters donus duzeltildi (govde pi donuk)
+  if (plowWheelRig && S.rearOn && S.rear === 'plow') applyWheelRig(plowWheelRig, -(T.plowDist || 0) / tractorScale); // govde pi donuk: yon tersi duzeltildi
+  if (S.rearOn && S.rear === 'seeder' && S.liftT < .5) seederRollers.forEach(o => { o.g.rotation.x -= T.speed * dt / (o.r * tractorScale); }); // ters donus duzeltildi (govde pi donuk)
 
   // Kamera ve arayüz
   const ar = driving ? ((veh === 'tractor' && tractorRoot) ? tractorRoot : combine.root) : null;
