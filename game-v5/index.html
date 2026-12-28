@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Low-poly Biçerdöver</title>
+<style>
+  body{margin:0;overflow:hidden;font-family:system-ui,sans-serif}
+  #ui{position:fixed;left:12px;top:12px;background:#fffd;padding:12px;border-radius:12px;width:215px;font-size:14px}
+  #ui button{width:100%;margin-top:5px;padding:7px;border:0;border-radius:7px;background:#ddd;cursor:pointer;text-align:left}
+  #ui button.on{background:#e5392d;color:#fff}
+  .bar{height:10px;background:#ccc;border-radius:5px;overflow:hidden;margin:3px 0 8px}
+  .bar div{height:100%;width:0;background:#f2b21b}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="ui">
+  Depo <span id="tankTxt"></span><div class="bar"><div id="tankBar"></div></div>
+  Römork <span id="trailerTxt"></span><div class="bar"><div id="trailerBar"></div></div>
+  <div>Sürüş: WASD / ok tuşları<br>Zoom: fare tekerleği</div>
+  <button data-k="header">Q · Tablayı indir</button>
+  <button data-k="thresher">E · Biçme sistemi</button>
+  <button data-k="pipe">F · Boşaltma borusu</button>
+  <button data-k="unload">G · Tahılı boşalt</button>
+  <button data-k="lights">L · Farlar</button>
+  <button data-k="night">N · Gece</button>
+  <button id="reset">R · Tarlayı yenile</button>
+  <button id="export">GLB olarak indir</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+/* ---------- MALZEMELER VE YARDIMCILAR ---------- */
+const mat = (name, color, extra = {}) =>
+  Object.assign(new THREE.MeshStandardMaterial({ color, roughness: .85, ...extra }), { name });
+const M = {
+  red: mat('Red', 0xe5322b), darkRed: mat('DarkRed', 0xa91f22),
+  yellow: mat('Yellow', 0xf6c02c), grain: mat('Grain', 0xf0a91c),
+  black: mat('Tire', 0x2b2d33), gray: mat('Metal', 0x8d929b),
+  glass: mat('Glass', 0x34506b, { roughness: .25 }),
+  lamp: mat('Lamp', 0xfff3c0, { emissive: 0xffdd77, emissiveIntensity: 0 }),
+  beacon: mat('Beacon', 0xff8a00, { emissive: 0xff7700, emissiveIntensity: 0 }),
+  orange: mat('Orange', 0xf0641e)
+};
+// Düz yüzey normalleri: low-poly görünüm GLB içinde de korunur
+function flat(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  g.computeVertexNormals();
+  return g;
+}
+function mesh(parent, geo, material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(flat(geo), material);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+const box = (p, w, h, d, m, x, y, z) => mesh(p, new THREE.BoxGeometry(w, h, d), m, x, y, z);
+function group(parent, name, x = 0, y = 0, z = 0) {
+  const g = new THREE.Group();
+  g.name = name;
+  g.position.set(x, y, z);
+  parent.add(g);
+  return g;
+}
+function cylX(p, r, len, seg, m, x, y, z) {
+  const g = new THREE.CylinderGeometry(r, r, len, seg);
+  g.rotateZ(Math.PI / 2);
+  return mesh(p, g, m, x, y, z);
+}
+function wheel(parent, name, r, w, x, y, z) {
+  const g = group(parent, name, x, y, z);
+  cylX(g, r, w, 12, M.black, 0, 0, 0);
+  cylX(g, r * .55, w + .04, 8, M.yellow, 0, 0, 0);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2;
+    const t = box(g, w + .02, .07, .13, M.black, 0, Math.cos(a) * r, Math.sin(a) * r);
+    t.rotation.x = a;
+  }
+  return g;
+}
+
+/* ---------- BİÇERDÖVER: +Z ileri, orijin ön aksın altında ---------- */
+function createCombine() {
+  const root = new THREE.Group();
+  root.name = 'CombineHarvester';
+  const b = group(root, 'Body', 0, 0, -.7);
+  const P = { root };
+
+  // Gövde
+  box(b, 1.5, 1, 2.6, M.red, 0, 1.25, -.4);
+  box(b, 1.54, .16, 2.5, M.yellow, 0, 1.12, -.4);
+  box(b, 1.2, .25, 2.7, M.gray, 0, .68, -.4);
+  box(b, 1.3, .3, .9, M.darkRed, 0, 1.88, -1.2);
+  box(b, 1.2, .65, .5, M.darkRed, 0, 1.15, -1.85).rotation.x = .25;
+  for (let i = 0; i < 4; i++) box(b, .04, .05, .6, M.black, .77, 1.35 + i * .09, -1.25);
+  mesh(b, new THREE.CylinderGeometry(.06, .07, .6, 6), M.gray, -.45, 2.25, -1.3);
+
+  // Kabin
+  box(b, 1.2, .5, .9, M.red, 0, 1.4, 1.1);
+  box(b, 1.1, .7, .82, M.glass, 0, 2, 1.1);
+  for (const x of [-.55, .55]) for (const z of [.7, 1.5]) box(b, .08, .72, .08, M.red, x, 2, z);
+  box(b, 1.3, .14, 1.05, M.red, 0, 2.42, 1.1);
+  for (const x of [-.42, .42]) {
+    box(b, .22, .12, .06, M.lamp, x, 2.4, 1.65);
+    box(b, .18, .14, .06, M.lamp, x, 1.42, 1.57);
+  }
+  mesh(b, new THREE.CylinderGeometry(.08, .1, .14, 6), M.beacon, .45, 2.56, .8);
+  for (const x of [-.78, .78]) box(b, .06, .3, .18, M.black, x, 2, 1.5);
+
+  // Merdiven
+  for (let i = 0; i < 4; i++) box(b, .28, .05, .25, M.gray, -.86, .55 + i * .23, 1.3);
+
+  // Üstü açık tahıl deposu
+  box(b, 1.4, .35, .08, M.yellow, 0, 1.92, .42);
+  box(b, 1.4, .35, .08, M.yellow, 0, 1.92, -.7);
+  for (const x of [-.68, .68]) box(b, .08, .35, 1.15, M.yellow, x, 1.92, -.14);
+  P.grain = group(b, 'GrainLevel', 0, 1.76, -.14);
+  const pile = new THREE.BoxGeometry(1.28, .28, 1.04);
+  pile.translate(0, .14, 0);
+  mesh(P.grain, pile, M.grain);
+  P.grain.scale.y = .01;
+
+  // Tekerlekler: önden çekiş, arkadan direksiyon
+  P.wheels = [
+    wheel(b, 'Wheel_FL', .62, .4, .95, .65, .7),
+    wheel(b, 'Wheel_FR', .62, .4, -.95, .65, .7)
+  ];
+  P.steer = [];
+  for (const [n, x] of [['RL', .8], ['RR', -.8]]) {
+    const s = group(b, 'Steer_' + n, x, .4, -1.35);
+    P.steer.push(s);
+    P.wheels.push(wheel(s, 'Wheel_' + n, .37, .26, 0, 0, 0));
+  }
+
+  // Tabla
+  const h = P.header = group(b, 'Header', 0, .95, 1);
+  box(h, .7, .4, 1.2, M.darkRed, 0, -.28, .5).rotation.x = .42;
+  box(h, 3.2, .6, .12, M.red, 0, -.5, 1.05);
+  box(h, 3.2, .08, .75, M.gray, 0, -.78, 1.42);
+  for (const x of [-1.6, 1.6]) box(h, .09, .5, 1, M.red, x, -.55, 1.45);
+  for (let i = 0; i < 16; i++) {
+    const g = new THREE.ConeGeometry(.05, .25, 4);
+    g.rotateX(Math.PI / 2);
+    mesh(h, g, M.gray, -1.5 + i * .2, -.77, 1.9);
+  }
+
+  // Tabla helezonu
+  P.auger = group(h, 'HeaderAuger', 0, -.58, 1.27);
+  cylX(P.auger, .07, 3.05, 8, M.gray, 0, 0, 0);
+  for (let i = 0; i < 28; i++) {
+    const x = -1.48 + i * .11, a = Math.abs(x) * 7;
+    box(P.auger, .06, .1, .1, M.yellow, x, Math.cos(a) * .1, Math.sin(a) * .1).rotation.x = a;
+  }
+
+  // Dolap
+  P.reel = group(h, 'Reel', 0, -.28, 1.65);
+  cylX(P.reel, .045, 3.1, 6, M.gray, 0, 0, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2, y = Math.cos(a) * .35, z = Math.sin(a) * .35;
+    box(P.reel, 3.05, .05, .07, M.yellow, 0, y, z).rotation.x = a;
+    for (const x of [-1.5, 0, 1.5])
+      box(P.reel, .05, .36, .05, M.darkRed, x, y / 2, z / 2).rotation.x = a;
+  }
+
+  // Boşaltma borusu: kapalıyken geriye, açıkken sola bakar
+  P.pipe = group(b, 'UnloadPipe', .82, 1.8, -.4);
+  mesh(P.pipe, new THREE.CylinderGeometry(.16, .16, .5, 8), M.darkRed);
+  const tube = new THREE.CylinderGeometry(.12, .12, 2.4, 8);
+  tube.rotateX(Math.PI / 2);
+  mesh(P.pipe, tube, M.red, 0, .25, -1.2);
+  box(P.pipe, .24, .3, .24, M.black, 0, .14, -2.4);
+  P.spout = group(P.pipe, 'GrainSpout', 0, -.05, -2.4);
+  P.straw = group(b, 'StrawExit', 0, .85, -2.15);
+  return P;
+}
+
+/* ---------- SAHNE ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 150);
+let zoom = 8;
+function resize() {
+  const a = innerWidth / innerHeight;
+  camera.left = -zoom * a; camera.right = zoom * a;
+  camera.top = zoom; camera.bottom = -zoom;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', resize);
+addEventListener('wheel', e => {
+  zoom = THREE.MathUtils.clamp(zoom + e.deltaY * .008, 4, 18);
+  resize();
+});
+resize();
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9bb36a, 1.6);
+const sun = new THREE.DirectionalLight(0xfff0d0, 2.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 70 });
+sun.shadow.normalBias = .03;
+scene.add(hemi, sun, sun.target);
+
+box(scene, 80, .2, 80, mat('Grass', 0x7fc832), 0, -.16, 0);
+box(scene, 25, .1, 28, mat('Road', 0xe9ac64), 0, -.08, 0);
+box(scene, 12.6, .06, 16.6, mat('Soil', 0xa9632f), 0, -.02, 0);
+
+const combine = createCombine();
+scene.add(combine.root);
+
+// Farlar
+const spots = [-.45, .45].map(x => {
+  const s = new THREE.SpotLight(0xffe2a0, 0, 16, .5, .6, 1.5);
+  s.position.set(x, 2.3, 1.05);
+  s.target.position.set(x * 2, 0, 7);
+  combine.root.add(s, s.target);
+  return s;
+});
+
+// Römork
+const trailer = group(scene, 'Trailer', 9.5, 0, 0);
+box(trailer, 1.9, .15, 3.2, M.orange, 0, .75, 0);
+for (const x of [-.95, .95]) box(trailer, .1, .7, 3.2, M.orange, x, 1.1, 0);
+for (const z of [-1.6, 1.6]) box(trailer, 2, .7, .1, M.orange, 0, 1.1, z);
+for (const x of [-1, 1]) for (const z of [-1, 1]) wheel(trailer, 'TrailerWheel', .4, .25, x, .4, z);
+box(trailer, .12, .12, 1.2, M.gray, 0, .65, 2.2);
+const load = group(trailer, 'Load', 0, .83, 0);
+const loadGeo = new THREE.BoxGeometry(1.8, .58, 3.1);
+loadGeo.translate(0, .29, 0);
+mesh(load, loadGeo, M.grain);
+
+/* ---------- BUĞDAY TARLASI ---------- */
+const NX = 48, NZ = 64, COUNT = NX * NZ;
+const stalkGeo = new THREE.CylinderGeometry(.075, .035, .8, 4);
+stalkGeo.translate(0, .4, 0);
+const wheat = new THREE.InstancedMesh(flat(stalkGeo), mat('Wheat', 0xffffff), COUNT);
+wheat.castShadow = wheat.receiveShadow = true;
+wheat.frustumCulled = false;
+scene.add(wheat);
+const cells = [], dummy = new THREE.Object3D(), color = new THREE.Color();
+for (let i = 0; i < COUNT; i++) {
+  cells.push({
+    x: (i % NX - NX / 2 + .5) * .25 + (Math.random() - .5) * .09,
+    z: (Math.floor(i / NX) - NZ / 2 + .5) * .25 + (Math.random() - .5) * .09,
+    h: .85 + Math.random() * .3, r: Math.random() * 3, cut: false
+  });
+  wheat.setColorAt(i, color.setHSL(.115 + Math.random() * .02, .9, .48 + Math.random() * .1));
+}
+function drawCell(i) {
+  const c = cells[i];
+  dummy.position.set(c.x, 0, c.z);
+  dummy.rotation.set(0, c.r, 0);
+  dummy.scale.set(1, c.cut ? .13 : c.h, 1);
+  dummy.updateMatrix();
+  wheat.setMatrixAt(i, dummy.matrix);
+}
+
+/* ---------- PARÇACIKLAR ---------- */
+const PN = 400, particles = [];
+const pMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.07, .07, .07), mat('Particle', 0xffffff), PN);
+pMesh.frustumCulled = false;
+scene.add(pMesh);
+for (let i = 0; i < PN; i++) {
+  particles.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, long: 1 });
+  pMesh.setColorAt(i, color.set(0xf0b020));
+}
+let nextP = 0;
+function emit(pos, vel, spread, col, long = 1, life = 1) {
+  const i = nextP++ % PN, q = particles[i];
+  q.p.copy(pos);
+  q.v.copy(vel).add(new THREE.Vector3(
+    (Math.random() - .5) * spread, (Math.random() - .5) * spread, (Math.random() - .5) * spread));
+  q.life = life; q.long = long;
+  pMesh.setColorAt(i, color.set(col));
+  pMesh.instanceColor.needsUpdate = true;
+}
+function updateParticles(dt) {
+  particles.forEach((q, i) => {
+    if (q.life > 0) {
+      q.life -= dt;
+      q.v.y -= 7 * dt;
+      q.p.addScaledVector(q.v, dt);
+      if (q.p.y < .05) { q.p.y = .05; q.v.set(0, 0, 0); }
+    }
+    dummy.position.copy(q.p);
+    dummy.rotation.set(0, i, 0);
+    dummy.scale.set(1, 1, q.long).multiplyScalar(q.life > 0 ? 1 : 0);
+    dummy.updateMatrix();
+    pMesh.setMatrixAt(i, dummy.matrix);
+  });
+  pMesh.instanceMatrix.needsUpdate = true;
+}
+
+/* ---------- DURUM VE KONTROLLER ---------- */
+const TANK = 1200, TRAILER = 3000;
+const S = { header: false, thresher: false, pipe: false, unload: false, lights: false, night: false,
+  tank: 0, trailer: 0, speed: 0, steer: 0, headerT: 0, pipeT: 0, spin: 0, straw: 0 };
+const keys = {};
+const $ = id => document.getElementById(id);
+function toggle(k) {
+  S[k] = !S[k];
+  if (k === 'pipe' && !S.pipe) S.unload = false;
+  if (k === 'unload' && S.unload) S.pipe = true;
+}
+function reset() {
+  cells.forEach((c, i) => { c.cut = false; drawCell(i); });
+  wheat.instanceMatrix.needsUpdate = true;
+  Object.assign(S, { tank: 0, trailer: 0, speed: 0, steer: 0, straw: 0, unload: false });
+  combine.root.position.set(0, 0, -11);
+  combine.root.rotation.y = 0;
+}
+const hot = { KeyQ: 'header', KeyE: 'thresher', KeyF: 'pipe', KeyG: 'unload', KeyL: 'lights', KeyN: 'night' };
+addEventListener('keydown', e => {
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+  if (!e.repeat && !e.ctrlKey && !e.metaKey) {
+    if (hot[e.code]) toggle(hot[e.code]);
+    if (e.code === 'KeyR') reset();
+  }
+  keys[e.code] = true;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+const buttons = [...document.querySelectorAll('[data-k]')];
+buttons.forEach(b => b.onclick = () => { toggle(b.dataset.k); b.blur(); });
+$('reset').onclick = e => { reset(); e.currentTarget.blur(); };
+
+/* ---------- OYUN MANTIĞI ---------- */
+const approach = (a, b, step) => a < b ? Math.min(b, a + step) : Math.max(b, a - step);
+const world = new THREE.Vector3(), velocity = new THREE.Vector3();
+function update(dt, time) {
+  const r = combine.root;
+
+  // Sürüş
+  const gas = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+  const max = S.thresher && S.headerT > .5 ? 1.9 : 4;
+  S.speed = approach(S.speed, gas * (gas < 0 ? max * .5 : max), dt * 4);
+  S.steer = approach(S.steer, turn * .6, dt * 1.8);
+  r.rotation.y += S.speed / 2.05 * Math.tan(S.steer) * dt;
+  r.position.x = THREE.MathUtils.clamp(r.position.x + Math.sin(r.rotation.y) * S.speed * dt, -30, 30);
+  r.position.z = THREE.MathUtils.clamp(r.position.z + Math.cos(r.rotation.y) * S.speed * dt, -30, 30);
+  combine.wheels.forEach((w, i) => { w.rotation.x += S.speed * dt / (i < 2 ? .62 : .37); });
+  combine.steer.forEach(s => { s.rotation.y = -S.steer; });
+
+  // Hareketli parçalar
+  S.headerT = approach(S.headerT, S.header ? 1 : 0, dt * 1.2);
+  combine.header.rotation.x = -.32 * (1 - S.headerT);
+  S.spin = approach(S.spin, S.thresher ? 5 : 0, dt * 5);
+  combine.reel.rotation.x += S.spin * dt;
+  combine.auger.rotation.x += S.spin * 2 * dt;
+  S.pipeT = approach(S.pipeT, S.pipe ? 1 : 0, dt * .8);
+  combine.pipe.rotation.y = -Math.PI / 2 * THREE.MathUtils.smoothstep(S.pipeT, 0, 1);
+  r.updateMatrixWorld(true);
+
+  // Hasat
+  if (S.headerT > .9 && S.spin > 3 && S.tank < TANK) {
+    const sin = Math.sin(r.rotation.y), cos = Math.cos(r.rotation.y);
+    let changed = false;
+    for (let i = 0; i < COUNT && S.tank < TANK; i++) {
+      const c = cells[i];
+      if (c.cut) continue;
+      const dx = c.x - r.position.x, dz = c.z - r.position.z;
+      const lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
+      if (Math.abs(lx) < 1.6 && lz > 1 && lz < 2.15) {
+        c.cut = changed = true;
+        S.tank++;
+        S.straw = Math.min(S.straw + 1, 60);
+        drawCell(i);
+        if (Math.random() < .3)
+          emit(world.set(c.x, .6, c.z), velocity.set(0, 1.5, 0), 1.5, 0xf6c02c, 1, .5);
+      }
+    }
+    if (changed) wheat.instanceMatrix.needsUpdate = true;
+  }
+
+  // Arkadan saman çıkışı
+  if (S.straw > 0 && S.spin > 1) {
+    S.straw = Math.max(0, S.straw - dt * 45);
+    combine.straw.getWorldPosition(world);
+    velocity.set(-Math.sin(r.rotation.y) * 1.5, .4, -Math.cos(r.rotation.y) * 1.5);
+    emit(world, velocity, 1.2, 0xd9a441, 3.5, 2.5);
+  }
+
+  // Boşaltma: boru römorkun üstündeyse yükü doldurur
+  if (S.unload && S.pipeT > .98) {
+    combine.spout.getWorldPosition(world);
+    const over = Math.abs(world.x - trailer.position.x) < .9 && Math.abs(world.z - trailer.position.z) < 1.55;
+    const amount = Math.min(S.tank, 220 * dt, over ? TRAILER - S.trailer : Infinity);
+    S.tank -= amount;
+    if (over) S.trailer += amount;
+    if (amount > 0)
+      for (let i = 0; i < 3; i++)
+        emit(world, velocity.set(0, -1.5, 0), .5, 0xf0a91c, 1, over ? .3 : 1.5);
+    if (S.tank <= 0 || S.trailer >= TRAILER) S.unload = false;
+  }
+  combine.grain.scale.y = Math.max(.01, S.tank / TANK);
+  load.scale.y = Math.max(.01, S.trailer / TRAILER);
+
+  // Işıklar
+  spots.forEach(s => { s.intensity = S.lights ? 60 : 0; });
+  M.lamp.emissiveIntensity = S.lights ? 2 : 0;
+  M.beacon.emissiveIntensity = (S.thresher || S.pipe) && Math.sin(time * 9) > 0 ? 2.5 : 0;
+  hemi.intensity = S.night ? .35 : 1.6;
+  sun.intensity = S.night ? .25 : 2.5;
+  scene.background = color.set(S.night ? 0x14243a : 0x7fc832).clone();
+
+  // Kamera ve arayüz
+  sun.position.copy(r.position).add(world.set(-12, 24, 10));
+  sun.target.position.copy(r.position);
+  camera.position.copy(r.position).add(world.set(24, 25, 24));
+  camera.lookAt(r.position);
+  buttons.forEach(b => b.classList.toggle('on', S[b.dataset.k]));
+  $('tankTxt').textContent = `%${Math.round(S.tank / TANK * 100)}${S.tank >= TANK ? ' · DOLU' : ''}`;
+  $('trailerTxt').textContent = `%${Math.round(S.trailer / TRAILER * 100)}`;
+  $('tankBar').style.width = S.tank / TANK * 100 + '%';
+  $('trailerBar').style.width = S.trailer / TRAILER * 100 + '%';
+  updateParticles(dt);
+}
+
+/* ---------- ANİMASYONLU GLB ---------- */
+function track(node, axis, angles, times) {
+  const v = new THREE.Vector3(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, 0);
+  const values = angles.flatMap(a => new THREE.Quaternion().setFromAxisAngle(v, a).toArray());
+  return new THREE.QuaternionKeyframeTrack(node + '.quaternion', times, values);
+}
+$('export').onclick = () => {
+  const model = createCombine().root;
+  const turn = [0, 1, 2, 3, 4].map(i => i * Math.PI / 2), t = [0, .25, .5, .75, 1];
+  const clips = [
+    new THREE.AnimationClip('Harvest_Loop', 1, [track('Reel', 'x', turn, t), track('HeaderAuger', 'x', turn, t)]),
+    new THREE.AnimationClip('Drive_Loop', 1, ['FL', 'FR', 'RL', 'RR'].map(n => track('Wheel_' + n, 'x', turn, t))),
+    new THREE.AnimationClip('Header_Raise', 1, [track('Header', 'x', [0, -.32], [0, 1])]),
+    new THREE.AnimationClip('Pipe_Open', 1.2, [track('UnloadPipe', 'y', [0, -Math.PI / 2], [0, 1.2])])
+  ];
+  new GLTFExporter().parse(model, data => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }));
+    a.download = 'bicerdover.glb';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, err => alert('Dışa aktarma hatası: ' + err.message), { binary: true, animations: clips });
+};
+
+reset();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05);
+  update(dt, clock.elapsedTime);
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
