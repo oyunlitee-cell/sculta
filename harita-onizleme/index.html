@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Harita — sadece asset karoları (ön hazırlık)</title>
+<title>Yemyeşil Vadi — sadece asset</title>
 <style>
   body{margin:0;overflow:hidden;font-family:system-ui,sans-serif;background:#8ec9e8}
   #hint{position:fixed;left:12px;bottom:12px;background:#ffffffd9;border-radius:10px;padding:8px 12px;font-size:13px;color:#23401f}
@@ -17,7 +17,7 @@
 </script>
 </head>
 <body>
-<div id="title">🗺️ Harita — sadece senin asset'in 🌱</div>
+<div id="title">🌱 Yemyeşil Vadi — sadece senin asset'in</div>
 <div id="hint">Sürükle: gez &nbsp;•&nbsp; Fare tekerleği: yakınlaştır / uzaklaştır</div>
 <div id="msg">Asset karoları yükleniyor…</div>
 <script type="module">
@@ -26,12 +26,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /* ================================================================
    SIFIRDAN, SADECE ASSET'TEN HARİTA
-   - Önceki önizlemedeki her şey (bina/yol/dağ/kutu) SİLİNDİ.
-   - Haritadaki her parça "zemin kaplaması.glb" dosyasından gelir:
-     yeşil gövde karoları (zemin), zeytin karolar (arsa + avlu),
-     beyaz uzun şeritler (ana yol + ara yol).
-   - Düzen fotoğraftaki gibi: sol üst köşede arsa, köşeyi kesen yol,
-     eve giden ara yol; gerisi komple yeşil karo.
+   - Tek yapılan şey: YEMYEŞİL VADİ.
+   - Her parça "zemin kaplaması.glb" dosyasındaki YEŞİL karolardan gelir.
+   - Bina yok, yol yok, dağ yok, arsa yok — sadece yeşil vadi.
    - Görüş açısı V5 ile aynı (ortografik, aynı yönden).
    ================================================================ */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -94,7 +91,7 @@ function loadAssetMap() {
   new GLTFLoader().load(encodeURI('assets/zemın kaplaması.glb'), gltf => {
     const src = gltf.scene;
     src.updateMatrixWorld(true);
-    const green = [], olive = [], stripsAll = [];
+    const green = [];
     src.traverse(o => {
       if (!o.isMesh) return;
       const bb = new THREE.Box3().setFromObject(o);
@@ -104,14 +101,10 @@ function loadAssetMap() {
       if (!col) return;
       const [r, g, b] = col;
       const body = size.x >= 28 && size.x <= 34 && size.z >= 28 && size.z <= 34 && size.y >= 1.8 && size.y <= 4.5 && g > r && g > b;
-      if (body) {
-        (r >= .36 && g - r < .08 ? olive : green).push({ mesh: o, lum: r + g + b });
-      }
-      const L = Math.max(size.x, size.z), W = Math.min(size.x, size.z);
-      if (L >= 60 && W >= 4 && W <= 8 && size.y < .5 && r > .75) stripsAll.push({ mesh: o, len: L });
+      if (body) green.push({ mesh: o, lum: r + g + b });
     });
     const msg = document.getElementById('msg');
-    if (green.length < 3 || stripsAll.length < 2) {
+    if (green.length < 3) {
       msg.textContent = 'Asset karoları bulunamadı 😕';
       return;
     }
@@ -120,13 +113,6 @@ function loadAssetMap() {
     green.sort((a, b) => a.lum - b.lum);
     const greenVars = [green[0], green[Math.floor(green.length / 2)], green[green.length - 1]]
       .map(c => bake(c.mesh, .16));
-    olive.sort((a, b) => a.lum - b.lum);
-    const oliveVars = (olive.length >= 2 ? [olive[0], olive[olive.length - 1]] : greenVars.slice(0, 2))
-      .map(c => bake(c.mesh, .16));
-    stripsAll.sort((a, b) => a.len - b.len);
-    const stripLong = bake(stripsAll[stripsAll.length - 1].mesh, 0);   // en uzun şerit → ana yol
-    const stripShort = bake(stripsAll[0].mesh, 0);                      // en kısa şerit → ara yol
-
     const addTile = (v, x, y, z, scale, rotY) => {
       const m = new THREE.Mesh(v.geo, v.mat);
       m.position.set(x, y, z);
@@ -144,36 +130,6 @@ function loadAssetMap() {
       addTile(v, gx * pitchX, -.1, gz * pitchZ, tileScale, Math.floor(trnd() * 4) * Math.PI / 2);
     }
 
-    // 2) ARSA: sol üst köşede zeytin karolar (ana yolun kuzeybatısı)
-    const parcelPitch = 22.4;
-    for (const px of [-88, -65.6, -43.2]) for (const pz of [-58.8, -36.4]) {
-      if (px + pz > -102) continue; // yolun üstüne arsa taşıma
-      const v = oliveVars[Math.abs(Math.round(px + pz)) % oliveVars.length];
-      addTile(v, px, .45, pz, parcelPitch / 32, Math.floor(trnd() * 4) * Math.PI / 2);
-    }
-
-    // 3) ANA YOL: en uzun beyaz şerit, köşeyi kesen çapraz
-    const roadLen = stripLong.size.x >= stripLong.size.z ? stripLong.size.x : stripLong.size.z;
-    const road = new THREE.Mesh(stripLong.geo, stripLong.mat);
-    const alongX = stripLong.size.x >= stripLong.size.z;
-    road.scale.set(115 / roadLen, 1, 7 / 6);
-    if (!alongX) road.rotation.y = Math.PI / 2;
-    road.position.set(-65, 1.0, -30);
-    road.rotation.y += Math.PI / 4;
-    road.receiveShadow = true;
-    mapGroup.add(road);
-
-    // 4) ARA YOL: en kısa beyaz şerit, ana yoldan avluya
-    const pathLen = stripShort.size.x >= stripShort.size.z ? stripShort.size.x : stripShort.size.z;
-    const path = new THREE.Mesh(stripShort.geo, stripShort.mat);
-    path.scale.set(30 / pathLen, 1, 4.5 / 6);
-    if (stripShort.size.x < stripShort.size.z) path.rotation.y = Math.PI / 2;
-    path.position.set(-41, 1.05, -46);
-    path.receiveShadow = true;
-    mapGroup.add(path);
-
-    // 5) AVLU: evin yeri (fotoğraftaki mavi yuvarlağın yeri) — tek zeytin karo
-    addTile(oliveVars[0], -24, .45, -46, .8, 0);
   }, undefined, err => {
     console.warn('Asset yuklenemedi:', err);
     document.getElementById('msg').textContent = 'Asset açılamadı 😕 bağlantıyı kontrol et';
