@@ -10,6 +10,7 @@
   #ui button.on{background:#e5392d;color:#fff}
   #ui button.sz{width:auto;display:inline-block;margin:3px 3px 0 0;padding:5px 9px}
   #uiToggle{position:fixed;right:12px;top:12px;z-index:11;width:44px;height:44px;border-radius:50%;border:2px solid #ffffffcc;background:#374f38;color:#fff;font-size:20px;cursor:pointer}
+  #loadOverlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:#8ec9e8;color:#1d3a24;font-size:24px;font-weight:700;text-align:center;padding:20px}
   body.clean-ui #ui{display:none !important}
   .bar{height:10px;background:#ccc;border-radius:5px;overflow:hidden;margin:3px 0 8px}
   .bar div{height:100%;width:0;background:#f2b21b}
@@ -23,6 +24,7 @@
 </head>
 <body class="clean-ui">
 <button id="uiToggle" title="Yazıları aç/kapat">👁️</button>
+<div id="loadOverlay">Yükleniyor… 🚜🌾</div>
 <div id="ui">
   <div class="only-combine">Depo <span id="tankTxt"></span><div class="bar"><div id="tankBar"></div></div>
   Römork <span id="trailerTxt"></span><div class="bar"><div id="trailerBar"></div></div></div>
@@ -403,10 +405,12 @@ function setLink(m, a, b) {
 // Traktor + pulluk (asset'ler gercek metre oraniyla boyutlandirilir)
 const tLoader = new GLTFLoader();
 let tractorGReady = false, plowGReady = false;
-function maybeShowBoth() { // traktor ve pulluk yalniz ikisi de hazir olunca birlikte gorunur (sirasiz belirme yok)
+function maybeShowBoth() { // traktor ve pulluk yalniz ikisi de hazir olunca birlikte gorunur (sirasiz belirme yok); yukleme ekrani da o an kalkar: her sey ayni anda acilir
   if (tractorGReady && plowGReady) {
     if (tractorRoot) tractorRoot.visible = true;
     if (plowRoot) plowRoot.visible = true;
+    const ov = document.getElementById('loadOverlay');
+    if (ov) ov.style.display = 'none';
   }
 }
 setTimeout(() => { tractorGReady = plowGReady = true; maybeShowBoth(); }, 8000); // biri takilirsa digeri beklemesin
