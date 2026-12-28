@@ -222,8 +222,8 @@ Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, n
 sun.shadow.normalBias = .03;
 scene.add(hemi, sun, sun.target);
 
-box(scene, 80, .2, 80, mat('Grass', 0x7fc832), 0, -.16, 0);
-box(scene, 25, .1, 28, mat('Road', 0xe9ac64), 0, -.08, 0);
+box(scene, 80, .2, 80, mat('Grass', 0x7fc832), 0, -.1, 0);
+box(scene, 25, .1, 28, mat('Road', 0xe9ac64), 0, -.05, 0);
 box(scene, 12.6, .06, 16.6, mat('Soil', 0xa9632f), 0, -.02, 0);
 
 const combine = createCombine();
@@ -495,6 +495,19 @@ tLoader.load('assets/plow_lowpoly.glb', g => {
   scene.add(wrap); plowRoot = wrap;
   model.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); o.material.map = null; o.material.color.setHex(o.name.includes('Wheel') ? 0x2b2d33 : 0xf0641e); o.material.needsUpdate = true; } });
   plowWheelRig = makeWheelRig(plowPitch, plowPitch, ['Wheel'], 'single');
+  { // tekerlek gobegi oyun sarisi, lastik koyu (vertex rengiyle)
+    const wp = plowWheelRig.parts[0], wc = plowWheelRig.centers[0];
+    const cols = new Float32Array(wp.count * 3);
+    const hubC = new THREE.Color(0xf6c02c), tireC = new THREE.Color(0x2b2d33);
+    for (let i = 0; i < wp.count; i++) {
+      const dy = wp.base[i*3+1] - wc.y, dz = wp.base[i*3+2] - wc.z;
+      const cc = Math.hypot(dy, dz) < wc.r * .35 ? hubC : tireC;
+      cols[i*3] = cc.r; cols[i*3+1] = cc.g; cols[i*3+2] = cc.b;
+    }
+    wp.mesh.geometry.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    wp.mesh.material.vertexColors = true;
+    wp.mesh.material.needsUpdate = true;
+  }
 }, undefined, e => console.warn('Pulluk yuklenemedi', e));
 
 // Farlar
@@ -832,7 +845,7 @@ function update(dt, time) {
       _hitchW.copy(tractorRoot.position).addScaledVector(world.set(Math.sin(ty), 0, Math.cos(ty)), TRACTOR_HITCH.z);
       _hitchW.x += Math.cos(ty) * TRACTOR_HITCH.x;
       _hitchW.z += -Math.sin(ty) * TRACTOR_HITCH.x;
-      _hitchW.y += TRACTOR_HITCH.y;
+      _hitchW.y = TRACTOR_HITCH.y; // titreşim (bob) alete gecmez: tekerlek yerde kalir
       // Mafsalli hareket (kasa gibi): goz noktasi sabit, alet govdesi cekis yonunde salinir
       const st = implYaw[S.rear];
       if (!st.prevH) { st.yaw = ty + Math.PI; st.prevH = _hitchW.clone(); }
@@ -856,6 +869,7 @@ function update(dt, time) {
       impl.root.rotation.y = st.yaw;
       _hitchR.copy(impl.hitch).applyAxisAngle(Y_UP, impl.root.rotation.y);
       impl.root.position.copy(_hitchW).sub(_hitchR);
+      impl.root.position.y -= .01 * (1 - S.liftT); // indirince 1cm yere basar (temas hissi)
       impl.root.updateMatrixWorld(true);
       if (rearArms) {
         tractorRoot.updateMatrixWorld(true);
@@ -873,7 +887,7 @@ function update(dt, time) {
     _hitchW.copy(tractorRoot.position).addScaledVector(world.set(Math.sin(ty), 0, Math.cos(ty)), DRAWBAR_PIN.z);
     _hitchW.x += Math.cos(ty) * DRAWBAR_PIN.x;
     _hitchW.z += -Math.sin(ty) * DRAWBAR_PIN.x;
-    _hitchW.y += DRAWBAR_PIN.y;
+    _hitchW.y = DRAWBAR_PIN.y;
     if (!prevHitchW) { crateYaw = ty; prevHitchW = _hitchW.clone(); }
     if (dt > 0) {
       const nx = Math.cos(crateYaw), nz = -Math.sin(crateYaw);
@@ -901,8 +915,8 @@ function update(dt, time) {
   if (plowPitch) plowPitch.rotation.x = -0.26 * S.liftT;
   if (seederPitch) seederPitch.rotation.x = -0.22 * S.liftT;
   { const dT = (T.dist || 0) - (T.lastTractorDist || 0); T.lastTractorDist = T.dist || 0; if (S.rearOn && S.rear === 'plow' && S.liftT < .5) T.plowDist = (T.plowDist || 0) + dT; }
-  if (plowWheelRig && S.rearOn && S.rear === 'plow') applyWheelRig(plowWheelRig, T.plowDist || 0);
-  if (S.rearOn && S.rear === 'seeder' && S.liftT < .5) seederRollers.forEach(o => { o.g.rotation.x += T.speed * dt / o.r; });
+  if (plowWheelRig && S.rearOn && S.rear === 'plow') applyWheelRig(plowWheelRig, -(T.plowDist || 0)); // govde pi donuk: yon tersi duzeltildi
+  if (S.rearOn && S.rear === 'seeder' && S.liftT < .5) seederRollers.forEach(o => { o.g.rotation.x -= T.speed * dt / o.r; }); // ters donus duzeltildi (govde pi donuk)
 
   // Kamera ve arayüz
   const ar = driving ? ((veh === 'tractor' && tractorRoot) ? tractorRoot : combine.root) : null;
