@@ -621,7 +621,7 @@ function drawCell(i) { // hazir tarla: degisiklik yok (bicilince aniz .13)
   const c = cells[i];
   dummy.position.set(c.x, 0, c.z);
   dummy.rotation.set(0, c.r, 0);
-  dummy.scale.set(1, c.cut ? .13 : c.h, 1);
+  dummy.scale.set(1, c.plowed ? .0001 : c.cut ? .13 : c.h, 1); // surulunce kok de gider; bicilince sari aniz kalir
   dummy.updateMatrix();
   wheat.setMatrixAt(i, dummy.matrix);
 }
@@ -654,7 +654,7 @@ function drawCrop(idx) {
   dummy.position.set(cropPos[idx * 2], .02, cropPos[idx * 2 + 1]);
   dummy.rotation.set(0, cropRot[idx], 0);
   if (st === 0) { dummy.scale.set(.0001, .0001, .0001); color.setHex(0xffffff); }
-  else if (st === 2) { dummy.scale.set(1, cropH[idx] * .13, 1); color.copy(_residue); }
+  else if (st === 2) { dummy.scale.set(1, cropH[idx] * .13, 1); color.setHex(cropGold[idx]); } // bicilmis sap sari kalir
   else { const age = nowT - cropTime[idx]; dummy.scale.set(1, cropH[idx] * growthF(age), 1); cropColorAt(age, cropGold[idx]); }
   dummy.updateMatrix(); crop.setMatrixAt(idx, dummy.matrix); crop.setColorAt(idx, color);
 }
@@ -1069,15 +1069,24 @@ function update(dt, time) {
         if (Math.abs(cxp) < 6.3 && Math.abs(czp) < 8.3) continue; // hazir tarlaya dokunma
         if (Math.abs(cxp - bw.x) < .34 && Math.abs(czp - bw.z) < .34) { tilePlowed[ti] = 1; soiled = true; drawTile(ti); }
       }
-      for (let i = 0; i < COUNT; i++) {
+      for (let i = 0; i < COUNT; i++) { // hazir tarla: bugday + kok tamamen surulur (hicbir sey kalmaz)
         const c = cells[i];
-        if (c.cut) continue;
+        if (c.plowed) continue;
         if (Math.abs(c.x - bw.x) < .2 && Math.abs(c.z - bw.z) < .2) {
-          c.cut = true; soiled = true; drawCell(i); // pulluk hazir tarlanin bugdayini devirir
+          c.cut = true; c.plowed = true; soiled = true; drawCell(i);
+        }
+      }
+      const cix0 = Math.max(0, Math.floor((bw.x - .5 + 30) / .25)), cix1 = Math.min(CGN - 1, Math.floor((bw.x + .5 + 30) / .25));
+      const ciz0 = Math.max(0, Math.floor((bw.z - .5 + 30) / .25)), ciz1 = Math.min(CGN - 1, Math.floor((bw.z + .5 + 30) / .25));
+      for (let iz = ciz0; iz <= ciz1; iz++) for (let ix = cix0; ix <= cix1; ix++) { // ekili urun/koku tamamen temizlenir
+        const idx = ix + iz * CGN;
+        if (cropState[idx] === 0) continue;
+        if (Math.abs(cropPos[idx * 2] - bw.x) < .2 && Math.abs(cropPos[idx * 2 + 1] - bw.z) < .2) {
+          cropState[idx] = 0; soiled = true; drawCrop(idx);
         }
       }
     }
-    if (soiled) { soilTiles.instanceColor.needsUpdate = true; wheat.instanceMatrix.needsUpdate = true; }
+    if (soiled) { soilTiles.instanceColor.needsUpdate = true; wheat.instanceMatrix.needsUpdate = true; crop.instanceMatrix.needsUpdate = true; crop.instanceColor.needsUpdate = true; }
   }
   // Tohum ekme (mibzer): takili + yerde + hareketliyken gectigi hucrelere ekim yapar; ekili hucre tekrar ekilmez (fazla bitki cikmaz)
   if (S.rearOn && S.rear === 'seeder' && seederRoot && S.liftT < .3 && Math.abs(T.speed) > .05) {
@@ -1089,7 +1098,7 @@ function update(dt, time) {
     const iz0 = Math.max(0, Math.floor((scz - 2.2 + 30) / .25)), iz1 = Math.min(CGN - 1, Math.floor((scz + 2.2 + 30) / .25));
     for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
       const idx = ix + iz * CGN;
-      if (cropState[idx] === 1) continue; // ekili: tekrar ekme, ekstra bitki yok
+      if (cropState[idx] !== 0) continue; // ekili veya bicilmis aniz: pullukla surmeden tekrar ekim yok
       const wx = cropPos[idx * 2], wz = cropPos[idx * 2 + 1];
       if (Math.abs(wx) < 6.3 && Math.abs(wz) < 8.3) continue; // hazir tarlaya ekim yok
       const tti = Math.max(0, Math.min(TILE_N - 1, Math.floor((wx + 30) / TILE_S))) + Math.max(0, Math.min(TILE_N - 1, Math.floor((wz + 30) / TILE_S))) * TILE_N;
