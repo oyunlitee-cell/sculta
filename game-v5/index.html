@@ -402,6 +402,14 @@ function setLink(m, a, b) {
 }
 // Traktor + pulluk (asset'ler gercek metre oraniyla boyutlandirilir)
 const tLoader = new GLTFLoader();
+let tractorGReady = false, plowGReady = false;
+function maybeShowBoth() { // traktor ve pulluk yalniz ikisi de hazir olunca birlikte gorunur (sirasiz belirme yok)
+  if (tractorGReady && plowGReady) {
+    if (tractorRoot) tractorRoot.visible = true;
+    if (plowRoot) plowRoot.visible = true;
+  }
+}
+setTimeout(() => { tractorGReady = plowGReady = true; maybeShowBoth(); }, 8000); // biri takilirsa digeri beklemesin
 let tractorRoot = null, plowRoot = null, wheelRig = null, plowWheelRig = null, tractorLightMat = null, tractorSpots = null, plowPitch = null, rearArms = null, plowWheelGroup = null, plowArm = null;
 let seederRoot = null, seederPitch = null, tractorTreads = null;
 const crateWheels = [], seederRollers = [];
@@ -441,7 +449,7 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
   const wrap = new THREE.Group(); wrap.add(model);
   wrap.position.set(-8, 0, -6);
   wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
-  scene.add(wrap); tractorRoot = wrap;
+  scene.add(wrap); tractorRoot = wrap; wrap.visible = false; // pullukla birlikte acilacak
   wrap.scale.setScalar(tractorScale); // boyut varyanti olcegi (varsayilan 1 = orijinal düzen)
   try {
     wrap.traverse(o => { if (o.isMesh && o.name.includes('YELLOW')) { o.material = o.material.clone(); o.material.color.setHex(0xe5322b); } if (o.isMesh && o.name.includes('glass')) { o.material = o.material.clone(); o.material.color.setHex(0x63b3e0); } });
@@ -490,7 +498,8 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
     wrap.traverse(o => { if (o.isMesh && o.name.includes('WHITE')) { o.material = o.material.clone(); o.material.emissive.setHex(0xffdd99); o.material.emissiveIntensity = 0; tractorLightMat = o.material; } });
     tractorSpots = [-0.35, 0.35].map(x => { const sp = new THREE.SpotLight(0xffe2a0, 0, 16, .55, .6, 1.4); sp.position.set(x, 1.35, 1.85); sp.target.position.set(x * 1.6, 0, 7); wrap.add(sp, sp.target); return sp; });
   } catch (e) { console.warn('Traktor rig hatasi', e); }
-}, undefined, e => console.warn('Traktor yuklenemedi', e));
+  tractorGReady = true; maybeShowBoth();
+}, undefined, e => { console.warn('Traktor yuklenemedi', e); tractorGReady = true; maybeShowBoth(); });
 tLoader.load('assets/plow_lowpoly.glb', g => {
   const model = g.scene;
   const bx = new THREE.Box3().setFromObject(model, true); // precise: gercek olcek/zemin
@@ -513,7 +522,7 @@ tLoader.load('assets/plow_lowpoly.glb', g => {
   wrap.position.set(-8.26, 0, -9.67);
   wrap.rotation.y = Math.PI;
   wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
-  scene.add(wrap); plowRoot = wrap;
+  scene.add(wrap); plowRoot = wrap; wrap.visible = false; // traktorle birlikte acilacak
   model.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); o.material.map = null; o.material.color.setHex(o.name.includes('Wheel') ? 0x2b2d33 : 0xf0641e); o.material.needsUpdate = true; } });
   plowWheelRig = makeWheelRig(plowWheelGroup, plowWheelGroup, ['Wheel'], 'single');
   { // tekerlek gobegi oyun sarisi, lastik koyu (vertex rengiyle)
@@ -532,7 +541,8 @@ tLoader.load('assets/plow_lowpoly.glb', g => {
     wp.mesh.material.vertexColors = true;
     wp.mesh.material.needsUpdate = true;
   }
-}, undefined, e => console.warn('Pulluk yuklenemedi', e));
+  plowGReady = true; maybeShowBoth();
+}, undefined, e => { console.warn('Pulluk yuklenemedi', e); plowGReady = true; maybeShowBoth(); });
 
 // Farlar
 const spots = [-.45, .45].map(x => {
