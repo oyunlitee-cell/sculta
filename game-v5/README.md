@@ -6,6 +6,9 @@ Bağımsız sistem. V4'ten hiçbir şey taşınmaz; kullanıcı açıkça demede
 V5'e eklenecek **her şey** (ağaç, bitki, bina, araç, buğday vb.) eklenmeden önce
 gerçek metre oranlarıyla **boyutlandırılır**, sonra öyle eklenir.
 
+## KURAL — Araç fonksiyonları
+V5'e eklenen **tüm araçların bütün fonksiyonları çalışır** (sürüş, dönen parçalar, aletler, ışıklar vb.).
+
 Referans ölçek (1 birim = 1 m, mevcut V5 öğeleri):
 - Biçerdöver: boy ~5.1 m, yükseklik ~2.6 m, tabla genişliği 3.2 m
 - Buğday: ~0.7–0.9 m
