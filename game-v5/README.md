@@ -11,3 +11,5 @@ Referans ölçek (1 birim = 1 m, mevcut V5 öğeleri):
 - Buğday: ~0.7–0.9 m
 - Römork: 2.0 × 3.2 m, yükseklik ~1.45 m
 - Tarla parseli: 12.6 × 16.6 m
+- Traktör: yükseklik 2.8 m'ye ölçekli (model oranı boy ~4.1 m)
+- Pulluk (3 bıçaklı): boy 3.18 m, en 1.0 m (zaten metre)

@@ -22,7 +22,7 @@
 <div id="ui">
   Depo <span id="tankTxt"></span><div class="bar"><div id="tankBar"></div></div>
   Römork <span id="trailerTxt"></span><div class="bar"><div id="trailerBar"></div></div>
-  <div>Sürüş: WASD / ok tuşları<br>Zoom: fare tekerleği</div>
+  <div>Araç: <span id="vehTxt">Biçerdöver</span> (Tab: değiştir)<br>Sürüş: WASD / ok tuşları<br>Zoom: fare tekerleği</div>
   <button data-k="header">Q · Tablayı indir</button>
   <button data-k="thresher">E · Biçme sistemi</button>
   <button data-k="pipe">F · Boşaltma borusu</button>
@@ -35,6 +35,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /* ---------- MALZEMELER VE YARDIMCILAR ---------- */
 const mat = (name, color, extra = {}) =>
@@ -218,6 +219,34 @@ box(scene, 12.6, .06, 16.6, mat('Soil', 0xa9632f), 0, -.02, 0);
 const combine = createCombine();
 scene.add(combine.root);
 
+// Traktor + pulluk (asset'ler gercek metre oraniyla boyutlandirilir)
+const tLoader = new GLTFLoader();
+let tractorRoot = null, plowRoot = null;
+const T = { speed: 0 };
+tLoader.load('assets/tractor_-_game_asset.glb', g => {
+  const model = g.scene;
+  model.traverse(o => { if (o.isLight || o.isCamera) o.visible = false; });
+  const bx = new THREE.Box3().setFromObject(model);
+  const sc = 2.8 / bx.getSize(new THREE.Vector3()).y; // gercek traktor yuksekligi ~2.8m
+  model.scale.setScalar(sc);
+  model.position.set(-(bx.min.x+bx.max.x)/2*sc, -bx.min.y*sc, -(bx.min.z+bx.max.z)/2*sc);
+  model.rotation.y = Math.PI / 2; // model onu -X -> +Z (bicerdovehle ayni yon)
+  const wrap = new THREE.Group(); wrap.add(model);
+  wrap.position.set(-8, 0, -6);
+  wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+  scene.add(wrap); tractorRoot = wrap;
+}, undefined, e => console.warn('Traktor yuklenemedi', e));
+tLoader.load('assets/plow_lowpoly.glb', g => {
+  const model = g.scene;
+  const bx = new THREE.Box3().setFromObject(model);
+  model.position.set(-(bx.min.x+bx.max.x)/2, -bx.min.y, -(bx.min.z+bx.max.z)/2); // zaten metre: boy 3.18m, en 1.0m
+  const wrap = new THREE.Group(); wrap.add(model);
+  wrap.position.set(-8, 0, -9.6);
+  wrap.rotation.y = Math.PI;
+  wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+  scene.add(wrap); plowRoot = wrap;
+}, undefined, e => console.warn('Pulluk yuklenemedi', e));
+
 // Farlar
 const spots = [-.45, .45].map(x => {
   const s = new THREE.SpotLight(0xffe2a0, 0, 16, .5, .6, 1.5);
@@ -305,6 +334,7 @@ function updateParticles(dt) {
 const TANK = 1200, TRAILER = 3000;
 const S = { header: false, thresher: false, pipe: false, unload: false, lights: false, night: false,
   tank: 0, trailer: 0, speed: 0, steer: 0, headerT: 0, pipeT: 0, spin: 0, straw: 0 };
+let veh = 'combine';
 const keys = {};
 const $ = id => document.getElementById(id);
 function toggle(k) {
@@ -325,6 +355,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && !e.ctrlKey && !e.metaKey) {
     if (hot[e.code]) toggle(hot[e.code]);
     if (e.code === 'KeyR') reset();
+    if (e.code === 'Tab') { e.preventDefault(); veh = veh === 'combine' ? 'tractor' : 'combine'; const vt = document.getElementById('vehTxt'); if (vt) vt.textContent = veh === 'combine' ? 'Biçerdöver' : 'Traktör'; }
   }
   keys[e.code] = true;
 });
@@ -343,14 +374,22 @@ function update(dt, time) {
   // Sürüş
   const gas = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-  const max = S.thresher && S.headerT > .5 ? 1.9 : 4;
-  S.speed = approach(S.speed, gas * (gas < 0 ? max * .5 : max), dt * 4);
-  S.steer = approach(S.steer, turn * .6, dt * 1.8);
-  r.rotation.y += S.speed / 2.05 * Math.tan(S.steer) * dt;
-  r.position.x = THREE.MathUtils.clamp(r.position.x + Math.sin(r.rotation.y) * S.speed * dt, -30, 30);
-  r.position.z = THREE.MathUtils.clamp(r.position.z + Math.cos(r.rotation.y) * S.speed * dt, -30, 30);
-  combine.wheels.forEach((w, i) => { w.rotation.x += S.speed * dt / (i < 2 ? .62 : .37); });
-  combine.steer.forEach(s => { s.rotation.y = -S.steer; });
+  if (veh === 'tractor' && tractorRoot) {
+    T.speed = approach(T.speed, gas * (gas < 0 ? 2.2 : 4.5), dt * 4);
+    tractorRoot.rotation.y += T.speed / 2.2 * Math.tan(turn * .55) * dt;
+    tractorRoot.position.x = THREE.MathUtils.clamp(tractorRoot.position.x + Math.sin(tractorRoot.rotation.y) * T.speed * dt, -30, 30);
+    tractorRoot.position.z = THREE.MathUtils.clamp(tractorRoot.position.z + Math.cos(tractorRoot.rotation.y) * T.speed * dt, -30, 30);
+    tractorRoot.position.y = Math.abs(T.speed) > .2 ? Math.abs(Math.sin(time * 11)) * .02 : 0;
+  } else {
+    const max = S.thresher && S.headerT > .5 ? 1.9 : 4;
+    S.speed = approach(S.speed, gas * (gas < 0 ? max * .5 : max), dt * 4);
+    S.steer = approach(S.steer, turn * .6, dt * 1.8);
+    r.rotation.y += S.speed / 2.05 * Math.tan(S.steer) * dt;
+    r.position.x = THREE.MathUtils.clamp(r.position.x + Math.sin(r.rotation.y) * S.speed * dt, -30, 30);
+    r.position.z = THREE.MathUtils.clamp(r.position.z + Math.cos(r.rotation.y) * S.speed * dt, -30, 30);
+    combine.wheels.forEach((w, i) => { w.rotation.x += S.speed * dt / (i < 2 ? .62 : .37); });
+    combine.steer.forEach(s => { s.rotation.y = -S.steer; });
+  }
 
   // Hareketli parçalar
   S.headerT = approach(S.headerT, S.header ? 1 : 0, dt * 1.2);
@@ -363,7 +402,7 @@ function update(dt, time) {
   r.updateMatrixWorld(true);
 
   // Hasat
-  if (S.headerT > .9 && S.spin > 3 && S.tank < TANK) {
+  if (veh === 'combine' && S.headerT > .9 && S.spin > 3 && S.tank < TANK) {
     const sin = Math.sin(r.rotation.y), cos = Math.cos(r.rotation.y);
     let changed = false;
     for (let i = 0; i < COUNT && S.tank < TANK; i++) {
@@ -384,7 +423,7 @@ function update(dt, time) {
   }
 
   // Arkadan saman çıkışı
-  if (S.straw > 0 && S.spin > 1) {
+  if (veh === 'combine' && S.straw > 0 && S.spin > 1) {
     S.straw = Math.max(0, S.straw - dt * 45);
     combine.straw.getWorldPosition(world);
     velocity.set(-Math.sin(r.rotation.y) * 1.5, .4, -Math.cos(r.rotation.y) * 1.5);
@@ -392,7 +431,7 @@ function update(dt, time) {
   }
 
   // Boşaltma: boru römorkun üstündeyse yükü doldurur
-  if (S.unload && S.pipeT > .98) {
+  if (veh === 'combine' && S.unload && S.pipeT > .98) {
     combine.spout.getWorldPosition(world);
     const over = Math.abs(world.x - trailer.position.x) < .9 && Math.abs(world.z - trailer.position.z) < 1.55;
     const amount = Math.min(S.tank, 220 * dt, over ? TRAILER - S.trailer : Infinity);
@@ -414,11 +453,23 @@ function update(dt, time) {
   sun.intensity = S.night ? .25 : 2.5;
   scene.background = color.set(S.night ? 0x14243a : 0x7fc832).clone();
 
+  // Pulluk traktorun arkasini takip eder
+  if (plowRoot && tractorRoot) {
+    const ty = tractorRoot.rotation.y;
+    world.set(tractorRoot.position.x - Math.sin(ty) * 3.55, 0, tractorRoot.position.z - Math.cos(ty) * 3.55);
+    plowRoot.position.lerp(world, Math.min(1, dt * 6));
+    let dy = (ty + Math.PI) - plowRoot.rotation.y;
+    while (dy > Math.PI) dy -= 2 * Math.PI;
+    while (dy < -Math.PI) dy += 2 * Math.PI;
+    plowRoot.rotation.y += dy * Math.min(1, dt * 5);
+  }
+
   // Kamera ve arayüz
-  sun.position.copy(r.position).add(world.set(-12, 24, 10));
-  sun.target.position.copy(r.position);
-  camera.position.copy(r.position).add(world.set(24, 25, 24));
-  camera.lookAt(r.position);
+  const ar = (veh === 'tractor' && tractorRoot) ? tractorRoot : combine.root;
+  sun.position.copy(ar.position).add(world.set(-12, 24, 10));
+  sun.target.position.copy(ar.position);
+  camera.position.copy(ar.position).add(world.set(24, 25, 24));
+  camera.lookAt(ar.position);
   buttons.forEach(b => b.classList.toggle('on', S[b.dataset.k]));
   $('tankTxt').textContent = `%${Math.round(S.tank / TANK * 100)}${S.tank >= TANK ? ' · DOLU' : ''}`;
   $('trailerTxt').textContent = `%${Math.round(S.trailer / TRAILER * 100)}`;
