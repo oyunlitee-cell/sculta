@@ -378,6 +378,8 @@ let tractorRoot = null, plowRoot = null, wheelRig = null, plowWheelRig = null, t
 let seederRoot = null, seederPitch = null;
 const crateWheels = [], seederRollers = [];
 let crateYaw = 0, prevHitchW = null, prevAxleW = null;
+const implYaw = { plow: { yaw: Math.PI, prevH: null }, seeder: { yaw: Math.PI, prevH: null } };
+const IMPL_L = { plow: 1.75, seeder: 1.57 }; // monteli alet: gozden referans noktasina uzaklik (mafsal kinematiği)
 const TRACTOR_HITCH = new THREE.Vector3(0, 1.62, -1.78); // traktor lokal: arka ust baglanti (govde arka profili olcumu)
 const PLOW_HITCH = new THREE.Vector3(-0.255, 1.62, -1.54); // pulluk lokal: ust baglanti gozu merkezi (plaka olcumu)
 const PLOW_LOWER = new THREE.Vector3(-0.255, 0.825, -1.24); // pulluk lokal: alt pim merkezi
@@ -410,10 +412,16 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: .5, metalness: .4 });
     // STANDART ARKA BAGLANTI DUZENI: ust braket + alt pim yuvalari + ceki dili traktorde kalici
     const rearFrame = new THREE.Group();
-    box(rearFrame, .3, .1, .3, darkMat, 0, 1.62, -1.8);
+    box(rearFrame, .3, .1, .5, darkMat, 0, 1.62, -1.75); // ust plaka govdeye gomulu
     const topPin = mesh(rearFrame, new THREE.CylinderGeometry(.04, .04, .44, 8), hitchMat, 0, 1.62, -1.9); topPin.rotation.z = Math.PI / 2;
-    for (const sx of [-.45, .45]) { const boss = mesh(rearFrame, new THREE.CylinderGeometry(.07, .07, .14, 10), darkMat, sx, .86, -1.55); boss.rotation.z = Math.PI / 2; }
-    box(rearFrame, .14, .1, .62, darkMat, 0, .62, -2.2); // ceki dili (kasa icin)
+    box(rearFrame, .16, .14, .5, darkMat, 0, 1.7, -1.58); // ust kol govde braketi
+    for (const sx of [-.45, .45]) {
+      box(rearFrame, .14, .2, .6, darkMat, sx, .86, -1.75); // pivot braketi govdeye gomulu
+      const boss = mesh(rearFrame, new THREE.CylinderGeometry(.07, .07, .16, 10), hitchMat, sx, .86, -1.55); boss.rotation.z = Math.PI / 2;
+    }
+    box(rearFrame, .14, .1, 1.16, darkMat, 0, .62, -1.93); // ceki dili: onu govdenin icinde (havada degil)
+    box(rearFrame, .1, .35, .1, darkMat, 0, .8, -1.92); // askı plakasi dili govdeye baglar
+    for (const sx of [-.28, .28]) { const br = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, 1), darkMat); br.castShadow = true; rearFrame.add(br); setLink(br, new THREE.Vector3(sx, .95, -1.7), new THREE.Vector3(0, .64, -2.3)); }
     mesh(rearFrame, new THREE.CylinderGeometry(.045, .045, .3, 8), hitchMat, 0, .62, -2.48);
     wrap.add(rearFrame);
     // Uc-nokta kaldirma kollari: monteli alet takiliyken gorunur, uclari alet pimlerine her kare baglanir
@@ -560,7 +568,7 @@ function updateParticles(dt) {
 
 /* ---------- DURUM VE KONTROLLER ---------- */
 const TANK = 1200, TRAILER = 3000;
-const S = { header: false, thresher: false, pipe: false, unload: false, lights: false, night: false, lift: false, liftT: 0, rear: 'plow', rearOn: true,
+const S = { header: false, thresher: false, pipe: false, unload: false, lights: false, night: false, lift: true, liftT: 1, rear: 'plow', rearOn: true,
   tank: 0, trailer: 0, speed: 0, steer: 0, headerT: 0, pipeT: 0, spin: 0, straw: 0 };
 let veh = 'combine', driving = false;
 const freeCam = { x: -4, z: -6 };
@@ -582,8 +590,14 @@ function toggle(k) {
   if (k === 'unload' && S.unload) S.pipe = true;
 }
 function initCrateFollow() { crateYaw = tractorRoot ? tractorRoot.rotation.y : trailer.rotation.y; prevHitchW = null; prevAxleW = null; }
-function setRear(name) { S.rear = name; S.rearOn = true; S.lift = false; if (name === 'crate') initCrateFollow(); }
-function toggleRear() { S.rearOn = !S.rearOn; if (S.rearOn && S.rear === 'crate') initCrateFollow(); }
+function onRearAttached() {
+  if (S.rear === 'crate') initCrateFollow();
+  if (S.rear === 'plow') S.lift = true; // pulluk emir gelene kadar havada kalir
+  const st = implYaw[S.rear];
+  if (st && tractorRoot) { st.yaw = tractorRoot.rotation.y + Math.PI; st.prevH = null; }
+}
+function setRear(name) { S.rear = name; S.rearOn = true; S.lift = false; onRearAttached(); }
+function toggleRear() { S.rearOn = !S.rearOn; if (S.rearOn) onRearAttached(); }
 function reset() {
   cells.forEach((c, i) => { c.cut = false; drawCell(i); });
   wheat.instanceMatrix.needsUpdate = true;
@@ -760,11 +774,30 @@ function update(dt, time) {
       : { root: seederRoot, pitch: seederPitch, hitch: SEEDER_HITCH, lowerA: SEEDER_LOWER_L, lowerB: SEEDER_LOWER_R };
     if (impl.root && impl.pitch) {
       const ty = tractorRoot.rotation.y;
-      impl.root.rotation.y = ty + Math.PI;
       _hitchW.copy(tractorRoot.position).addScaledVector(world.set(Math.sin(ty), 0, Math.cos(ty)), TRACTOR_HITCH.z);
       _hitchW.x += Math.cos(ty) * TRACTOR_HITCH.x;
       _hitchW.z += -Math.sin(ty) * TRACTOR_HITCH.x;
       _hitchW.y += TRACTOR_HITCH.y;
+      // Mafsalli hareket (kasa gibi): goz noktasi sabit, alet govdesi cekis yonunde salinir
+      const st = implYaw[S.rear];
+      if (!st.prevH) { st.yaw = ty + Math.PI; st.prevH = _hitchW.clone(); }
+      if (dt > 0) {
+        const nx = Math.cos(st.yaw), nz = -Math.sin(st.yaw);
+        const vx = (_hitchW.x - st.prevH.x) / dt, vz = (_hitchW.z - st.prevH.z) / dt;
+        st.yaw -= (vx * nx + vz * nz) / IMPL_L[S.rear] * dt; // govde gozun arka tarafinda: isaret kasanin tersi
+        let rel = st.yaw - (ty + Math.PI);
+        while (rel > Math.PI) rel -= 2 * Math.PI;
+        while (rel < -Math.PI) rel += 2 * Math.PI;
+        if (rel > .6 || rel < -.6) st.yaw = ty + Math.PI + Math.max(-.6, Math.min(.6, rel));
+        if (T.speed < -.05) { // geri giderken mafsal yapmasin: aleti hizala
+          let r2 = st.yaw - (ty + Math.PI);
+          while (r2 > Math.PI) r2 -= 2 * Math.PI;
+          while (r2 < -Math.PI) r2 += 2 * Math.PI;
+          st.yaw -= r2 * Math.min(1, dt * 2.5);
+        }
+      }
+      st.prevH.copy(_hitchW);
+      impl.root.rotation.y = st.yaw;
       _hitchR.copy(impl.hitch).applyAxisAngle(Y_UP, impl.root.rotation.y);
       impl.root.position.copy(_hitchW).sub(_hitchR);
       impl.root.updateMatrixWorld(true);
