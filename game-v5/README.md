@@ -18,6 +18,7 @@ Referans ölçek (1 birim = 1 m, mevcut V5 öğeleri):
 - Buğday: ~0.7–0.9 m
 - Römork: 2.0 × 3.2 m, yükseklik ~1.45 m
 - Tarla parseli: 12.6 × 16.6 m
+- Tarla sürme: pulluk takılıyken bıçaklar yerdeyse geçtiği hücreler koyu sürüm rengine döner (sürülmemiş hücre açık anız renginde kalır); R tarlayı yeniler
 - Traktör: yükseklik 2.8 m'ye ölçekli (model oranı boy ~4.1 m)
 - Pulluk (3 bıçaklı): boy 3.18 m, en 1.0 m (zaten metre)
 - Mibzer: iş genişliği 3.0 m, hazne 2.6 m, göz yüksekliği 1.62 m
