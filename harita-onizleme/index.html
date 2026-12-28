@@ -100,7 +100,7 @@ function loadAssetMap() {
       const col = avgColor(o.geometry);
       if (!col) return;
       const [r, g, b] = col;
-      const body = size.x >= 28 && size.x <= 34 && size.z >= 28 && size.z <= 34 && size.y >= 1.8 && size.y <= 4.5 && g > r && g > b;
+      const body = size.x >= 28 && size.x <= 34 && size.z >= 28 && size.z <= 34 && size.y < .8 && g > r && g > b; // DUZ YUZEY karosu: kumlu kenar yok, tam kare yesil
       if (body) green.push({ mesh: o, lum: r + g + b });
     });
     const msg = document.getElementById('msg');
@@ -111,8 +111,9 @@ function loadAssetMap() {
     msg.remove();
 
     green.sort((a, b) => a.lum - b.lum);
-    const greenVars = [green[0], green[Math.floor(green.length / 2)], green[green.length - 1]]
-      .map(c => bake(c.mesh, .16));
+    const mid = Math.floor(green.length / 2);
+    const greenVars = [green[mid - 1], green[mid], green[mid + 1]]
+      .map(c => bake(c.mesh, 0)); // duz yuzey: kaldirma yok
     const addTile = (v, x, y, z, scale, rotY) => {
       const m = new THREE.Mesh(v.geo, v.mat);
       m.position.set(x, y, z);
@@ -127,7 +128,7 @@ function loadAssetMap() {
     const pitchX = 200 / 7, pitchZ = 140 / 5, tileScale = pitchX / 32;
     for (let gx = -3; gx <= 3; gx++) for (let gz = -2; gz <= 2; gz++) {
       const v = greenVars[Math.abs(gx * 3 + gz * 7) % greenVars.length];
-      addTile(v, gx * pitchX, -.1, gz * pitchZ, tileScale, Math.floor(trnd() * 4) * Math.PI / 2);
+      addTile(v, gx * pitchX, ((gx + gz) % 2 === 0 ? 0 : .015), gz * pitchZ, tileScale * 1.02, Math.floor(trnd() * 4) * Math.PI / 2);
     }
 
   }, undefined, err => {
