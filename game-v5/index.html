@@ -364,7 +364,30 @@ function applyWheelRig(rig, dist, steer){
     if (norAttr) norAttr.needsUpdate = true;
   }
 }
-const _linkDir = new THREE.Vector3(), Z_AXIS = new THREE.Vector3(0, 0, 1);
+const _linkDir = new THREE.Vector3(), Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0);
+function wrapAngle(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+const _cp = new THREE.Vector3();
+function rearHit(pt) {
+  if (Math.abs(pt.x) < .48 && pt.y > .45 && pt.y < 1.35 && pt.z > -1.94 && pt.z < -1.45) return true; // arka govde
+  for (const t of CLEAR_TIRES) if (Math.abs(pt.x - t.x) < t.hw + .01 && Math.hypot(pt.y - t.y, pt.z - t.z) < t.r + .01) return true;
+  return false;
+}
+function clearanceHitMounted(rel, hitch, samples, pitchAng) {
+  for (const sm of samples) {
+    _cp.set(sm[0] - hitch.x, sm[1] - hitch.y, sm[2] - hitch.z);
+    _cp.applyAxisAngle(X_AXIS, pitchAng).applyAxisAngle(Y_UP, Math.PI + rel).add(TRACTOR_HITCH);
+    if (rearHit(_cp)) return true;
+  }
+  return false;
+}
+function clearanceHitCrate(rel) {
+  for (const sm of CRATE_SAMPLES) {
+    _cp.set(sm[0] - CRATE_HITCH_LOCAL.x, sm[1] - CRATE_HITCH_LOCAL.y, sm[2] - CRATE_HITCH_LOCAL.z);
+    _cp.applyAxisAngle(Y_UP, rel).add(DRAWBAR_PIN);
+    if (rearHit(_cp)) return true;
+  }
+  return false;
+}
 function setLink(m, a, b) {
   _linkDir.subVectors(b, a);
   const len = _linkDir.length() || .001;
@@ -375,7 +398,7 @@ function setLink(m, a, b) {
 // Traktor + pulluk (asset'ler gercek metre oraniyla boyutlandirilir)
 const tLoader = new GLTFLoader();
 let tractorRoot = null, plowRoot = null, wheelRig = null, plowWheelRig = null, tractorLightMat = null, tractorSpots = null, plowPitch = null, rearArms = null;
-let seederRoot = null, seederPitch = null;
+let seederRoot = null, seederPitch = null, tractorTreads = null;
 const crateWheels = [], seederRollers = [];
 let crateYaw = 0, prevHitchW = null, prevAxleW = null;
 const implYaw = { plow: { yaw: Math.PI, prevH: null }, seeder: { yaw: Math.PI, prevH: null } };
@@ -387,7 +410,12 @@ const SEEDER_HITCH = new THREE.Vector3(0, 1.62, -0.95); // mibzer lokal: ust bag
 const SEEDER_LOWER_L = new THREE.Vector3(-0.34, 0.85, -0.75), SEEDER_LOWER_R = new THREE.Vector3(0.34, 0.85, -0.75);
 const DRAWBAR_PIN = new THREE.Vector3(0, 0.62, -2.48); // traktor lokal: ceki dili pimi (kasa icin)
 const TOP_LINK_ANCHOR = new THREE.Vector3(0, 1.74, -1.42); // traktor lokal: ust kol govde pimi
-const LOWER_PIVOT_L = new THREE.Vector3(-0.45, 0.86, -1.55), LOWER_PIVOT_R = new THREE.Vector3(0.45, 0.86, -1.55);
+const LOWER_PIVOT_L = new THREE.Vector3(-0.34, 0.86, -1.8), LOWER_PIVOT_R = new THREE.Vector3(0.34, 0.86, -1.8);
+const CLEAR_TIRES = [{ x: .779, y: .869, z: -1.088, r: .869, hw: .33 }, { x: -.779, y: .869, z: -1.088, r: .869, hw: .33 }];
+const PLOW_SAMPLES = [[-.255, 1.67, -1.54], [-.255, 1.57, -1.54], [-.255, .825, -1.24], [-.43, .05, -.54], [.27, .05, -.6], [-.43, .5, -.8]];
+const SEEDER_SAMPLES = [[-.3, .72, -.3], [.3, .72, -.3], [-1.5, .62, -.2], [1.5, .62, -.2], [-1.3, .9, -.3], [1.3, .9, -.3], [-1.45, .32, .3], [1.45, .32, .3]];
+const CRATE_SAMPLES = [[-1, 1.45, 1.6], [1, 1.45, 1.6], [-1, .4, 1], [1, .4, 1], [0, .65, 2.2]];
+const CRATE_HITCH_LOCAL = new THREE.Vector3(0, .65, 2.8);
 const CRATE_HITCH_LEN = 2.8; // kasa lokal: ceki dili ucundan kasa merkezine uzaklik (m)
 const REAR_NAMES = { plow: 'Pulluk', seeder: 'Mibzer', crate: 'Kasa' };
 const Y_UP = new THREE.Vector3(0, 1, 0);
@@ -415,9 +443,9 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
     box(rearFrame, .3, .1, .5, darkMat, 0, 1.62, -1.75); // ust plaka govdeye gomulu
     const topPin = mesh(rearFrame, new THREE.CylinderGeometry(.04, .04, .44, 8), hitchMat, 0, 1.62, -1.9); topPin.rotation.z = Math.PI / 2;
     box(rearFrame, .16, .14, .5, darkMat, 0, 1.7, -1.58); // ust kol govde braketi
-    for (const sx of [-.45, .45]) {
-      box(rearFrame, .14, .2, .6, darkMat, sx, .86, -1.75); // pivot braketi govdeye gomulu
-      const boss = mesh(rearFrame, new THREE.CylinderGeometry(.07, .07, .16, 10), hitchMat, sx, .86, -1.55); boss.rotation.z = Math.PI / 2;
+    for (const sx of [-.34, .34]) {
+      box(rearFrame, .14, .2, .6, darkMat, sx, .86, -1.75); // pivot braketi govdeye gomulu, lastikten icerde
+      const boss = mesh(rearFrame, new THREE.CylinderGeometry(.07, .07, .18, 10), hitchMat, sx, .86, -1.8); boss.rotation.z = Math.PI / 2;
     }
     box(rearFrame, .14, .1, 1.16, darkMat, 0, .62, -1.93); // ceki dili: onu govdenin icinde (havada degil)
     box(rearFrame, .1, .35, .1, darkMat, 0, .8, -1.92); // askı plakasi dili govdeye baglar
@@ -432,6 +460,24 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
     wrap.add(rearArms.group);
     // Rig: lastik + jant (sari mesh) + gobek (gri mesh); govde (siyah) sabit kalir.
     wheelRig = makeWheelRig(wrap, wrap, ['tires', 'YELLOW', 'gREY'], 'quad');
+    // Tirtili lastik bloklari: bicerdoverdeki gibi, aks + direksiyonla birlikte doner
+    const treadMat = new THREE.MeshStandardMaterial({ color: 0x454b54, roughness: .9 });
+    tractorTreads = wheelRig.centers.map(c => {
+      const steerG = new THREE.Group(); steerG.position.set(c.x, c.y, c.z); wrap.add(steerG);
+      const spinG = new THREE.Group(); steerG.add(spinG);
+      const n = c.front ? 12 : 14;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        const bg = new THREE.Group();
+        bg.position.set(0, Math.cos(a) * (c.r - .01), Math.sin(a) * (c.r - .01));
+        bg.rotation.x = a;
+        const blk = new THREE.Mesh(new THREE.BoxGeometry(c.hw * 2 * .92, .06, c.r * .3), treadMat);
+        blk.rotation.y = (i % 2 ? -.38 : .38) * (c.x > 0 ? 1 : -1);
+        blk.castShadow = true;
+        bg.add(blk); spinG.add(bg);
+      }
+      return { steerG, spinG, r: c.r, front: c.front };
+    });
     wrap.traverse(o => { if (o.isMesh && o.name.includes('WHITE')) { o.material = o.material.clone(); o.material.emissive.setHex(0xffdd99); o.material.emissiveIntensity = 0; tractorLightMat = o.material; } });
     tractorSpots = [-0.35, 0.35].map(x => { const sp = new THREE.SpotLight(0xffe2a0, 0, 16, .55, .6, 1.4); sp.position.set(x, 1.35, 1.85); sp.target.position.set(x * 1.6, 0, 7); wrap.add(sp, sp.target); return sp; });
   } catch (e) { console.warn('Traktor rig hatasi', e); }
@@ -477,25 +523,34 @@ function buildSeeder() {
   const root = new THREE.Group(); root.name = 'Seeder';
   const pitch = new THREE.Group(); pitch.position.copy(SEEDER_HITCH); root.add(pitch);
   const body = new THREE.Group(); body.position.copy(SEEDER_HITCH).multiplyScalar(-1); pitch.add(body);
-  for (const sx of [-.3, .3]) { const mast = box(body, .08, 1.05, .1, M.orange, sx, 1.2, -.82); mast.rotation.x = .18; }
-  box(body, .12, .3, .12, M.orange, 0, 1.5, -.92);
+  const seg = (a, b, w, h, m) => { const mm = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1), m); mm.castShadow = true; body.add(mm); setLink(mm, new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(b[0], b[1], b[2])); return mm; };
+  box(body, .12, .3, .12, M.orange, 0, 1.5, -.92); // ust goz blogu
+  for (const sx of [-.3, .3]) seg([sx, .62, -.25], [sx * .25, 1.55, -.9], .09, .09, M.orange); // mast: on kiristen goze
+  for (const sx of [-.34, .34]) seg([sx, .62, -.22], [sx, .85, -.75], .07, .07, M.darkRed); // alt baglanti kollari (pimlere)
   box(body, 2.6, .55, .8, M.yellow, 0, 1.18, .1); // tohum haznesi
   box(body, 2.75, .09, .95, M.orange, 0, 1.5, .1); // hazne kapagi
   box(body, 2.4, .1, .65, M.grain, 0, 1.42, .1); // tohum seviyesi
-  box(body, 2.6, .18, .1, M.darkRed, 0, .88, -.32);
-  box(body, 3.0, .13, .15, M.orange, 0, .62, -.2); // ana cerceve
-  box(body, 3.0, .1, .12, M.orange, 0, .5, .55);
+  box(body, 2.6, .12, .7, M.darkRed, 0, .845, .1); // hazne alt rayi (tam temasli)
+  box(body, 3.12, .13, .15, M.orange, 0, .62, -.2); // ana cerceve (on kiris)
+  box(body, 3.12, .1, .12, M.orange, 0, .72, .55); // arka kiris tasima tekerleklerinin ustunden gecer
+  for (const sx of [-1.56, 1.56]) seg([sx, .62, -.2], [sx, .72, .55], .08, .08, M.orange); // yan baglantilar
   for (let i = 0; i < 9; i++) { // sira uretecleri: disk + tohum borusu + baski tekeri
     const x = -1.2 + i * .3;
-    box(body, .06, .5, .09, M.black, x, .42, .02).rotation.x = .25;
+    seg([x + .05, .62, -.18], [x + .05, .19, .3], .05, .08, M.black); // ayak: cerceveden disk gobegine (diskin yanindan)
     const discG = group(body, 'SeederDisc', x, .19, .3);
     const disc = mesh(discG, new THREE.CylinderGeometry(.19, .19, .035, 14), M.gray, 0, 0, 0); disc.rotation.z = Math.PI / 2;
     const hub = mesh(discG, new THREE.CylinderGeometry(.07, .07, .06, 8), M.yellow, 0, 0, 0); hub.rotation.z = Math.PI / 2;
     seederRollers.push({ g: discG, r: .19 });
-    const tube = mesh(body, new THREE.CylinderGeometry(.025, .025, .45, 6), M.darkRed, x, .3, .22); tube.rotation.x = .5;
+    seg([x, .9, -.02], [x, .24, .5], .05, .05, M.darkRed); // tohum borusu: hazne altindan diskin arkasina
+    seg([x + .07, .72, .55], [x + .07, .14, .58], .05, .06, M.black); // baski tekeri kolu (arka kiristen)
+    const paxle = mesh(body, new THREE.CylinderGeometry(.03, .03, .2, 8), M.gray, x, .14, .58); paxle.rotation.z = Math.PI / 2;
     seederRollers.push({ g: wheel(body, 'SeederPress', .14, .09, x, .14, .58), r: .14 });
   }
-  for (const sx of [-1.18, 1.18]) seederRollers.push({ g: wheel(body, 'SeederWheel', .32, .18, sx, .32, .62), r: .32 });
+  for (const sx of [-1.45, 1.45]) {
+    seg([Math.sign(sx) * 1.5, .72, .55], [Math.sign(sx) * 1.56, .32, .62], .07, .07, M.orange);
+    const waxle = mesh(body, new THREE.CylinderGeometry(.04, .04, .3, 8), M.gray, sx, .32, .62); waxle.rotation.z = Math.PI / 2;
+    seederRollers.push({ g: wheel(body, 'SeederWheel', .32, .18, sx, .32, .62), r: .32 });
+  }
   box(body, 2.8, .07, .09, M.black, 0, .3, .88); // arka tirnak cercevesi
   for (let i = 0; i < 11; i++) { const t = box(body, .05, .3, .05, M.gray, -1.25 + i * .25, .16, .95); t.rotation.x = -.5; }
   root.position.set(5.5, 0, -9);
@@ -770,8 +825,8 @@ function update(dt, time) {
   if (rearArms) rearArms.group.visible = mounted;
   if (mounted) {
     const impl = S.rear === 'plow'
-      ? { root: plowRoot, pitch: plowPitch, hitch: PLOW_HITCH, lowerA: PLOW_LOWER, lowerB: PLOW_LOWER }
-      : { root: seederRoot, pitch: seederPitch, hitch: SEEDER_HITCH, lowerA: SEEDER_LOWER_L, lowerB: SEEDER_LOWER_R };
+      ? { root: plowRoot, pitch: plowPitch, hitch: PLOW_HITCH, lowerA: PLOW_LOWER, lowerB: PLOW_LOWER, samples: PLOW_SAMPLES }
+      : { root: seederRoot, pitch: seederPitch, hitch: SEEDER_HITCH, lowerA: SEEDER_LOWER_L, lowerB: SEEDER_LOWER_R, samples: SEEDER_SAMPLES };
     if (impl.root && impl.pitch) {
       const ty = tractorRoot.rotation.y;
       _hitchW.copy(tractorRoot.position).addScaledVector(world.set(Math.sin(ty), 0, Math.cos(ty)), TRACTOR_HITCH.z);
@@ -796,6 +851,7 @@ function update(dt, time) {
           st.yaw -= r2 * Math.min(1, dt * 2.5);
         }
       }
+      { let guard = 0; while (guard++ < 10 && clearanceHitMounted(wrapAngle(st.yaw - (ty + Math.PI)), impl.hitch, impl.samples, impl.pitch.rotation.x)) { const r0 = wrapAngle(st.yaw - (ty + Math.PI)) * .85; st.yaw = ty + Math.PI + r0; } }
       st.prevH.copy(_hitchW);
       impl.root.rotation.y = st.yaw;
       _hitchR.copy(impl.hitch).applyAxisAngle(Y_UP, impl.root.rotation.y);
@@ -824,6 +880,8 @@ function update(dt, time) {
       const vx = (_hitchW.x - prevHitchW.x) / dt, vz = (_hitchW.z - prevHitchW.z) / dt;
       crateYaw += (vx * nx + vz * nz) / CRATE_HITCH_LEN * dt;
     }
+    { const relMax = Math.max(-1.45, Math.min(1.45, wrapAngle(crateYaw - ty))); crateYaw = ty + relMax; }
+    { let guard = 0; while (guard++ < 12 && clearanceHitCrate(wrapAngle(crateYaw - ty))) crateYaw = ty + wrapAngle(crateYaw - ty) * .85; }
     prevHitchW.copy(_hitchW);
     const cu = new THREE.Vector3(Math.sin(crateYaw), 0, Math.cos(crateYaw));
     trailer.position.set(_hitchW.x - cu.x * CRATE_HITCH_LEN, 0, _hitchW.z - cu.z * CRATE_HITCH_LEN);
@@ -838,6 +896,7 @@ function update(dt, time) {
   }
 
   if (wheelRig) applyWheelRig(wheelRig, T.dist || 0, T.steer || 0);
+  if (tractorTreads) tractorTreads.forEach(t => { t.spinG.rotation.x = (T.dist || 0) / t.r; t.steerG.rotation.y = t.front ? (T.steer || 0) : 0; });
   S.liftT = approach(S.liftT, (S.lift && mounted) ? 1 : 0, dt * 1.5);
   if (plowPitch) plowPitch.rotation.x = -0.26 * S.liftT;
   if (seederPitch) seederPitch.rotation.x = -0.22 * S.liftT;
