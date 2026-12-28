@@ -11,6 +11,7 @@ V5'e eklenen **tüm araçların bütün fonksiyonları çalışır** (sürüş, 
 
 ## KURAL — Test + renk
 Hiçbir şey test edilmeden oyuna eklenmez; renkler canlı/doymuş olur.
+Test; üçgen bütünlüğü (parçalar bölünmeden döner mi) + bağlantı noktası çakışması ölçülerek yapılır.
 
 Referans ölçek (1 birim = 1 m, mevcut V5 öğeleri):
 - Biçerdöver: boy ~5.1 m, yükseklik ~2.6 m, tabla genişliği 3.2 m

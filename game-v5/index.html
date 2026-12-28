@@ -237,7 +237,11 @@ function bakeMesh(mesh, stopAt){
   const base = new Float32Array(pos.count * 3);
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(M); base[i*3] = v.x; base[i*3+1] = v.y; base[i*3+2] = v.z; }
-  return { mesh, Minv, base, count: pos.count, zone: new Uint8Array(pos.count) };
+  const nor = mesh.geometry.attributes.normal;
+  let baseN = null;
+  if (nor) { baseN = new Float32Array(nor.count * 3); for (let i = 0; i < nor.count; i++) { v.fromBufferAttribute(nor, i); baseN[i*3] = v.x; baseN[i*3+1] = v.y; baseN[i*3+2] = v.z; } }
+  const nM = new THREE.Matrix3().setFromMatrix4(M);
+  return { mesh, Minv, nM, nMinv: nM.clone().invert(), base, baseN, index: mesh.geometry.index ? Array.from(mesh.geometry.index.array) : null, count: pos.count, zone: new Uint8Array(pos.count) };
 }
 function makeWheelRig(root, stopAt, names, mode){
   const parts = [];
@@ -247,7 +251,7 @@ function makeWheelRig(root, stopAt, names, mode){
   const addCenter = pts => {
     const mn = [1e18,1e18,1e18], mx = [-1e18,-1e18,-1e18];
     for (const q of pts) for (let k = 0; k < 3; k++) { if (q[k] < mn[k]) mn[k] = q[k]; if (q[k] > mx[k]) mx[k] = q[k]; }
-    centers.push({ x: (mn[0]+mx[0])/2, y: (mn[1]+mx[1])/2, z: (mn[2]+mx[2])/2, r: Math.max((mx[1]-mn[1])/2, (mx[2]-mn[2])/2) });
+    centers.push({ x: (mn[0]+mx[0])/2, y: (mn[1]+mx[1])/2, z: (mn[2]+mx[2])/2, r: Math.max((mx[1]-mn[1])/2, (mx[2]-mn[2])/2), hw: (mx[0]-mn[0])/2 });
   };
   const srcPart = parts.find(pt => pt.mesh.name.toLowerCase().includes('tires')) || parts[0];
   const b0 = srcPart.base;
@@ -266,14 +270,43 @@ function makeWheelRig(root, stopAt, names, mode){
     if (pts.length) addCenter(pts);
   }
   for (const part of parts) {
-    for (let i = 0; i < part.count; i++) {
-      const x = part.base[i*3], y = part.base[i*3+1], z = part.base[i*3+2];
-      let best = -1, bd = 1e18;
-      centers.forEach((c, ci) => {
-        const dy = y - c.y, dz = z - c.z, d = Math.hypot(dy, dz);
-        if (d < c.r * 1.03 && Math.abs(x - c.x) < 0.45 && d < bd) { bd = d; best = ci; }
-      });
-      part.zone[i] = best + 1;
+    if (mode === 'quad') {
+      // Bilesen bazli atama: koordinatca birlesik parcalar (lastik/jant/gobek) butun doner; govde parcalari sabit kalir.
+      const parent = Array.from({ length: part.count }, (_, i) => i);
+      const find = a => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+      const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; };
+      const tris = part.index || Array.from({ length: part.count }, (_, i) => i);
+      for (let t = 0; t + 2 < tris.length; t += 3) { union(tris[t], tris[t+1]); union(tris[t], tris[t+2]); }
+      const seen = new Map();
+      for (let i = 0; i < part.count; i++) {
+        const k = part.base[i*3].toFixed(4) + ',' + part.base[i*3+1].toFixed(4) + ',' + part.base[i*3+2].toFixed(4);
+        if (seen.has(k)) union(i, seen.get(k)); else seen.set(k, i);
+      }
+      const groups = new Map();
+      for (let i = 0; i < part.count; i++) { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); }
+      for (const comp of groups.values()) {
+        let best = -1, bestHits = 0;
+        centers.forEach((c, ci) => {
+          let hits = 0;
+          const xtol = Math.max(.55, (c.hw || .3) + .25);
+          for (const i of comp) {
+            const x = part.base[i*3], y = part.base[i*3+1], z = part.base[i*3+2];
+            if (Math.hypot(y - c.y, z - c.z) <= c.r * 1.03 + .02 && Math.abs(x - c.x) <= xtol) hits++;
+          }
+          if (hits / comp.length >= .75 && hits > bestHits) { bestHits = hits; best = ci; }
+        });
+        if (best >= 0) for (const i of comp) part.zone[i] = best + 1;
+      }
+    } else {
+      for (let i = 0; i < part.count; i++) {
+        const x = part.base[i*3], y = part.base[i*3+1], z = part.base[i*3+2];
+        let best = -1, bd = 1e18;
+        centers.forEach((c, ci) => {
+          const dy = y - c.y, dz = z - c.z, d = Math.hypot(dy, dz);
+          if (d < c.r * 1.03 && Math.abs(x - c.x) < 0.45 && d < bd) { bd = d; best = ci; }
+        });
+        part.zone[i] = best + 1;
+      }
     }
     part.centers = centers;
   }
@@ -281,38 +314,60 @@ function makeWheelRig(root, stopAt, names, mode){
 }
 function applyWheelRig(rig, dist, steer){
   if (!rig) return;
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
   for (const part of rig.parts) {
     const posAttr = part.mesh.geometry.attributes.position;
+    const norAttr = part.mesh.geometry.attributes.normal;
     for (let i = 0; i < part.count; i++) {
       const zn = part.zone[i];
       if (!zn) continue;
       const c = rig.centers[zn - 1], a = dist / c.r;
-      let vx = part.base[i*3]; const vy = part.base[i*3+1]; let vz = part.base[i*3+2];
+      const cs = Math.cos(a), sn = Math.sin(a);
+      // 1) once aks etrafinda donus (X ekseni)
+      let vx = part.base[i*3];
+      const dy = part.base[i*3+1] - c.y, dz0 = part.base[i*3+2] - c.z;
+      let vy = c.y + dy * cs - dz0 * sn;
+      let vz = c.z + dy * sn + dz0 * cs;
+      // 2) sonra on tekerleklerde dikey eksen etrafinda direksiyon (rijit)
       if (steer && c.front) {
         const dx = vx - c.x, dz = vz - c.z, cs2 = Math.cos(steer), sn2 = Math.sin(steer);
         vx = c.x + dx * cs2 + dz * sn2;
         vz = c.z - dx * sn2 + dz * cs2;
       }
-      const dy = vy - c.y, dz = vz - c.z;
-      const cs = Math.cos(a), sn = Math.sin(a);
-      v.set(vx, c.y + dy * cs - dz * sn, c.z + dy * sn + dz * cs).applyMatrix4(part.Minv);
+      v.set(vx, vy, vz).applyMatrix4(part.Minv);
       posAttr.setXYZ(i, v.x, v.y, v.z);
+      if (norAttr && part.baseN) {
+        n.set(part.baseN[i*3], part.baseN[i*3+1], part.baseN[i*3+2]).applyMatrix3(part.nM).normalize();
+        const ny = n.y, nz = n.z;
+        n.y = ny * cs - nz * sn; n.z = ny * sn + nz * cs;
+        if (steer && c.front) {
+          const cs2 = Math.cos(steer), sn2 = Math.sin(steer), nx = n.x;
+          n.x = nx * cs2 + n.z * sn2; n.z = -nx * sn2 + n.z * cs2;
+        }
+        n.applyMatrix3(part.nMinv).normalize();
+        norAttr.setXYZ(i, n.x, n.y, n.z);
+      }
     }
     posAttr.needsUpdate = true;
+    if (norAttr) norAttr.needsUpdate = true;
   }
 }
 // Traktor + pulluk (asset'ler gercek metre oraniyla boyutlandirilir)
 const tLoader = new GLTFLoader();
-let tractorRoot = null, plowRoot = null, wheelRig = null, plowWheelRig = null, tractorLightMat = null, tractorSpots = null, plowPitch = null;
-const T = { speed: 0 };
+let tractorRoot = null, plowRoot = null, wheelRig = null, plowWheelRig = null, tractorLightMat = null, tractorSpots = null, plowPitch = null, tractorLinks = null;
+const TRACTOR_HITCH = new THREE.Vector3(0, 1.62, -1.78); // traktor lokal: arka ust baglanti (govde arka profili olcumu)
+const PLOW_HITCH = new THREE.Vector3(-0.255, 1.62, -1.54); // pulluk lokal: ust baglanti gozu merkezi (plaka olcumu)
+const Y_UP = new THREE.Vector3(0, 1, 0);
+const _hitchW = new THREE.Vector3(), _hitchR = new THREE.Vector3();
+const T = { speed: 0, plowDist: 0, lastTractorDist: 0 };
 tLoader.load('assets/tractor_-_game_asset.glb', g => {
   const model = g.scene;
   model.traverse(o => { if (o.isLight || o.isCamera) o.visible = false; });
-  const bx = new THREE.Box3().setFromObject(model);
+  const bx = new THREE.Box3().setFromObject(model, true); // precise: gercek olcek/zemin
   const sc = 2.8 / bx.getSize(new THREE.Vector3()).y; // gercek traktor yuksekligi ~2.8m
   model.scale.setScalar(sc);
-  model.position.set(-(bx.min.x+bx.max.x)/2*sc, -bx.min.y*sc, -(bx.min.z+bx.max.z)/2*sc);
+  const offT = new THREE.Vector3((bx.min.x+bx.max.x)/2*sc, bx.min.y*sc, (bx.min.z+bx.max.z)/2*sc).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  model.position.set(-offT.x, -offT.y, -offT.z); // once merkezle, sonra dondur (T*R*S sirasi)
   model.rotation.y = Math.PI / 2; // model onu -X -> +Z (bicerdovehle ayni yon)
   const wrap = new THREE.Group(); wrap.add(model);
   wrap.position.set(-8, 0, -6);
@@ -320,25 +375,30 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
   scene.add(wrap); tractorRoot = wrap;
   try {
     wrap.traverse(o => { if (o.isMesh && o.name.includes('YELLOW')) { o.material = o.material.clone(); o.material.color.setHex(0xe5322b); } if (o.isMesh && o.name.includes('glass')) { o.material = o.material.clone(); o.material.color.setHex(0x63b3e0); } });
-    const hitchMat = new THREE.MeshStandardMaterial({ color: 0x555b63, roughness: .6, metalness: .35 });
-    const drawbar = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, 1.05), hitchMat); drawbar.position.set(0, .95, -2.5); drawbar.castShadow = true; wrap.add(drawbar);
-    const pin = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .55, 8), hitchMat); pin.position.set(0, .95, -3.0); pin.castShadow = true; wrap.add(pin);
-    wheelRig = makeWheelRig(wrap, wrap, ['tires', 'BLACk'], 'quad');
+    const hitchMat = new THREE.MeshStandardMaterial({ color: 0x9aa1ab, roughness: .35, metalness: .6 });
+    tractorLinks = new THREE.Group();
+    box(tractorLinks, .3, .1, .3, hitchMat, 0, 1.62, -1.8); // ust baglanti plakasi (govdeye deger)
+    for (const sx of [-.14, .14]) box(tractorLinks, .07, .09, .5, hitchMat, sx, .82, -2.05); // alt kaldirma kollari pullugun alt koluna uzanir
+    const hpin = mesh(tractorLinks, new THREE.CylinderGeometry(.045, .045, .3, 8), hitchMat, 0, 1.62, -1.92);
+    wrap.add(tractorLinks);
+    // Rig: lastik + jant (sari mesh) + gobek (gri mesh); govde (siyah) sabit kalir.
+    wheelRig = makeWheelRig(wrap, wrap, ['tires', 'YELLOW', 'gREY'], 'quad');
     wrap.traverse(o => { if (o.isMesh && o.name.includes('WHITE')) { o.material = o.material.clone(); o.material.emissive.setHex(0xffdd99); o.material.emissiveIntensity = 0; tractorLightMat = o.material; } });
     tractorSpots = [-0.35, 0.35].map(x => { const sp = new THREE.SpotLight(0xffe2a0, 0, 16, .55, .6, 1.4); sp.position.set(x, 1.35, 1.85); sp.target.position.set(x * 1.6, 0, 7); wrap.add(sp, sp.target); return sp; });
   } catch (e) { console.warn('Traktor rig hatasi', e); }
 }, undefined, e => console.warn('Traktor yuklenemedi', e));
 tLoader.load('assets/plow_lowpoly.glb', g => {
   const model = g.scene;
-  const bx = new THREE.Box3().setFromObject(model);
-  model.position.set(-(bx.min.x+bx.max.x)/2, -bx.min.y - 0.55, -(bx.min.z+bx.max.z)/2 + 1.55); // pivot ceki noktasinda; model zaten metre
+  const bx = new THREE.Box3().setFromObject(model, true); // precise: gercek olcek/zemin
+  const bcx = (bx.min.x+bx.max.x)/2, bcz = (bx.min.z+bx.max.z)/2;
+  model.position.set(-bcx - PLOW_HITCH.x, -bx.min.y - PLOW_HITCH.y, -bcz - PLOW_HITCH.z); // geometri ayni lokal konumda, pivot baglanti dilinde
   const wrap = new THREE.Group();
-  plowPitch = new THREE.Group(); plowPitch.position.set(0, 0.55, -1.55); plowPitch.add(model); wrap.add(plowPitch);
-  wrap.position.set(-8, 0, -9.6);
+  plowPitch = new THREE.Group(); plowPitch.position.copy(PLOW_HITCH); plowPitch.add(model); wrap.add(plowPitch);
+  wrap.position.set(-8.26, 0, -9.67);
   wrap.rotation.y = Math.PI;
   wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   scene.add(wrap); plowRoot = wrap;
-  model.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material.map = null; o.material.color.setHex(0xf0641e); o.material.needsUpdate = true; } });
+  model.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); o.material.map = null; o.material.color.setHex(o.name.includes('Wheel') ? 0x2b2d33 : 0xf0641e); o.material.needsUpdate = true; } });
   plowWheelRig = makeWheelRig(plowPitch, plowPitch, ['Wheel'], 'single');
 }, undefined, e => console.warn('Pulluk yuklenemedi', e));
 
@@ -607,20 +667,25 @@ function update(dt, time) {
   sun.intensity = S.night ? .25 : 2.5;
   scene.background = color.set(S.night ? 0x14243a : 0x7fc832).clone();
 
-  // Pulluk traktorun arkasini takip eder
-  if (plowRoot && tractorRoot && S.plowAttach) {
-    const ty = tractorRoot.rotation.y;
-    world.set(tractorRoot.position.x - Math.sin(ty) * 3.8, 0, tractorRoot.position.z - Math.cos(ty) * 3.8);
-    plowRoot.position.lerp(world, Math.min(1, dt * 6));
-    let dy = (ty + Math.PI) - plowRoot.rotation.y;
-    while (dy > Math.PI) dy -= 2 * Math.PI;
-    while (dy < -Math.PI) dy += 2 * Math.PI;
-    plowRoot.rotation.y += dy * Math.min(1, dt * 5);
+  // Pulluk monteli alet: bagliyken baglanti noktasi her karede birebir cakisir (ayri gezme yok)
+  if (plowRoot && tractorRoot) {
+    if (tractorLinks) tractorLinks.visible = S.plowAttach;
+    if (S.plowAttach) {
+      const ty = tractorRoot.rotation.y;
+      plowRoot.rotation.y = ty + Math.PI;
+      _hitchW.copy(tractorRoot.position).addScaledVector(world.set(Math.sin(ty), 0, Math.cos(ty)), TRACTOR_HITCH.z);
+      _hitchW.x += Math.cos(ty) * TRACTOR_HITCH.x;
+      _hitchW.z += -Math.sin(ty) * TRACTOR_HITCH.x;
+      _hitchW.y += TRACTOR_HITCH.y;
+      _hitchR.copy(PLOW_HITCH).applyAxisAngle(Y_UP, plowRoot.rotation.y);
+      plowRoot.position.copy(_hitchW).sub(_hitchR);
+    }
   }
 
   if (wheelRig) applyWheelRig(wheelRig, T.dist || 0, T.steer || 0);
-  if (plowPitch) { S.plowT = approach(S.plowT, (S.plow && S.plowAttach) ? 1 : 0, dt * 1.5); plowPitch.rotation.x = -0.22 * S.plowT; }
-  if (plowWheelRig) applyWheelRig(plowWheelRig, T.dist || 0);
+  if (plowPitch) { S.plowT = approach(S.plowT, (S.plow && S.plowAttach) ? 1 : 0, dt * 1.5); plowPitch.rotation.x = -0.26 * S.plowT; }
+  { const dT = (T.dist || 0) - (T.lastTractorDist || 0); T.lastTractorDist = T.dist || 0; if (S.plowAttach && S.plowT < .5) T.plowDist = (T.plowDist || 0) + dT; }
+  if (plowWheelRig) applyWheelRig(plowWheelRig, T.plowDist || 0);
 
   // Kamera ve arayüz
   const ar = driving ? ((veh === 'tractor' && tractorRoot) ? tractorRoot : combine.root) : null;
