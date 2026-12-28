@@ -223,7 +223,6 @@ sun.shadow.normalBias = .03;
 scene.add(hemi, sun, sun.target);
 
 box(scene, 80, .2, 80, mat('Grass', 0x7fc832), 0, -.1, 0);
-box(scene, 25, .1, 28, mat('Road', 0xe9ac64), 0, -.05, 0);
 box(scene, 12.6, .06, 16.6, mat('Soil', 0xa9632f), 0, -.02, 0);
 
 const combine = createCombine();
@@ -366,7 +365,7 @@ function applyWheelRig(rig, dist, steer){
 }
 const _linkDir = new THREE.Vector3(), Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0);
 function wrapAngle(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
-const _cp = new THREE.Vector3();
+const _cp = new THREE.Vector3(), _v3 = new THREE.Vector3();
 function rearHit(pt) {
   if (Math.abs(pt.x) < .48 && pt.y > .45 && pt.y < 1.35 && pt.z > -1.94 && pt.z < -1.45) return true; // arka govde
   for (const t of CLEAR_TIRES) if (Math.abs(pt.x - t.x) < t.hw + .01 && Math.hypot(pt.y - t.y, pt.z - t.z) < t.r + .01) return true;
@@ -397,7 +396,7 @@ function setLink(m, a, b) {
 }
 // Traktor + pulluk (asset'ler gercek metre oraniyla boyutlandirilir)
 const tLoader = new GLTFLoader();
-let tractorRoot = null, plowRoot = null, wheelRig = null, plowWheelRig = null, tractorLightMat = null, tractorSpots = null, plowPitch = null, rearArms = null;
+let tractorRoot = null, plowRoot = null, wheelRig = null, plowWheelRig = null, tractorLightMat = null, tractorSpots = null, plowPitch = null, rearArms = null, plowWheelGroup = null, plowArm = null;
 let seederRoot = null, seederPitch = null, tractorTreads = null;
 const crateWheels = [], seederRollers = [];
 let crateYaw = 0, prevHitchW = null, prevAxleW = null;
@@ -406,6 +405,8 @@ const IMPL_L = { plow: 1.75, seeder: 1.57 }; // monteli alet: gozden referans no
 const TRACTOR_HITCH = new THREE.Vector3(0, 1.62, -1.78); // traktor lokal: arka ust baglanti (govde arka profili olcumu)
 const PLOW_HITCH = new THREE.Vector3(-0.255, 1.62, -1.54); // pulluk lokal: ust baglanti gozu merkezi (plaka olcumu)
 const PLOW_LOWER = new THREE.Vector3(-0.255, 0.825, -1.24); // pulluk lokal: alt pim merkezi
+const PLOW_WHEEL_C = new THREE.Vector3(-0.407, 0.2755, -0.8125); // pulluk tekerlek merkezi (kok lokal, GLB olcumu)
+const PLOW_ARM_BODY = new THREE.Vector3(-0.407, 0.85, -0.8125); // govde kol baglanti noktasi (tekerlek ustu)
 const SEEDER_HITCH = new THREE.Vector3(0, 1.62, -0.95); // mibzer lokal: ust baglanti gozu
 const SEEDER_LOWER_L = new THREE.Vector3(-0.34, 0.85, -0.75), SEEDER_LOWER_R = new THREE.Vector3(0.34, 0.85, -0.75);
 const DRAWBAR_PIN = new THREE.Vector3(0, 0.62, -2.48); // traktor lokal: ceki dili pimi (kasa icin)
@@ -486,15 +487,27 @@ tLoader.load('assets/plow_lowpoly.glb', g => {
   const model = g.scene;
   const bx = new THREE.Box3().setFromObject(model, true); // precise: gercek olcek/zemin
   const bcx = (bx.min.x+bx.max.x)/2, bcz = (bx.min.z+bx.max.z)/2;
-  model.position.set(-bcx - PLOW_HITCH.x, -bx.min.y - PLOW_HITCH.y, -bcz - PLOW_HITCH.z); // geometri ayni lokal konumda, pivot baglanti dilinde
+  model.updateMatrixWorld(true);
+  let wheelMesh = null;
+  model.traverse(o => { if (o.isMesh && o.name.includes('Wheel')) wheelMesh = o; });
+  const WM = wheelMesh.matrixWorld.clone();
+  wheelMesh.removeFromParent();
   const wrap = new THREE.Group();
-  plowPitch = new THREE.Group(); plowPitch.position.copy(PLOW_HITCH); plowPitch.add(model); wrap.add(plowPitch);
+  plowPitch = new THREE.Group(); plowPitch.position.copy(PLOW_HITCH); wrap.add(plowPitch);
+  model.position.set(-bcx - PLOW_HITCH.x, -bx.min.y - PLOW_HITCH.y, -bcz - PLOW_HITCH.z);
+  plowPitch.add(model); // govde (rail+bicaklar) goz etrafinda kalkar
+  plowWheelGroup = new THREE.Group(); plowWheelGroup.position.copy(PLOW_WHEEL_C); wrap.add(plowWheelGroup);
+  const localM = new THREE.Matrix4().makeTranslation(-bcx - PLOW_WHEEL_C.x, -bx.min.y - PLOW_WHEEL_C.y, -bcz - PLOW_WHEEL_C.z).multiply(WM);
+  localM.decompose(wheelMesh.position, wheelMesh.quaternion, wheelMesh.scale);
+  plowWheelGroup.add(wheelMesh); // tekerlek govdeyle kalkmaz: yerde kalir, sadece doner
+  plowArm = new THREE.Mesh(new THREE.BoxGeometry(.07, .09, 1), new THREE.MeshStandardMaterial({ color: 0x9aa1ab, roughness: .35, metalness: .6 }));
+  plowArm.castShadow = true; wrap.add(plowArm);
   wrap.position.set(-8.26, 0, -9.67);
   wrap.rotation.y = Math.PI;
   wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   scene.add(wrap); plowRoot = wrap;
   model.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); o.material.map = null; o.material.color.setHex(o.name.includes('Wheel') ? 0x2b2d33 : 0xf0641e); o.material.needsUpdate = true; } });
-  plowWheelRig = makeWheelRig(plowPitch, plowPitch, ['Wheel'], 'single');
+  plowWheelRig = makeWheelRig(plowWheelGroup, plowWheelGroup, ['Wheel'], 'single');
   { // tekerlek gobegi oyun sarisi, lastik koyu (vertex rengiyle)
     const wp = plowWheelRig.parts[0], wc = plowWheelRig.centers[0];
     const cols = new Float32Array(wp.count * 3);
@@ -505,6 +518,9 @@ tLoader.load('assets/plow_lowpoly.glb', g => {
       cols[i*3] = cc.r; cols[i*3+1] = cc.g; cols[i*3+2] = cc.b;
     }
     wp.mesh.geometry.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    wp.mesh.material = wp.mesh.material.clone();
+    wp.mesh.material.map = null;
+    wp.mesh.material.color.setHex(0xffffff);
     wp.mesh.material.vertexColors = true;
     wp.mesh.material.needsUpdate = true;
   }
@@ -914,6 +930,14 @@ function update(dt, time) {
   S.liftT = approach(S.liftT, (S.lift && mounted) ? 1 : 0, dt * 1.5);
   if (plowPitch) plowPitch.rotation.x = -0.26 * S.liftT;
   if (seederPitch) seederPitch.rotation.x = -0.22 * S.liftT;
+  if (plowWheelGroup && plowPitch) {
+    // Govde goz etrafinda kalkarken tekerlek yerde kalir (sadece ileri/geri kayar), kol ikisini baglar
+    const th = plowPitch.rotation.x;
+    _cp.copy(PLOW_WHEEL_C).sub(PLOW_HITCH).applyAxisAngle(X_AXIS, th).add(PLOW_HITCH);
+    plowWheelGroup.position.set(_cp.x, PLOW_WHEEL_C.y, _cp.z);
+    _v3.copy(PLOW_ARM_BODY).sub(PLOW_HITCH).applyAxisAngle(X_AXIS, th).add(PLOW_HITCH);
+    setLink(plowArm, _v3, plowWheelGroup.position);
+  }
   { const dT = (T.dist || 0) - (T.lastTractorDist || 0); T.lastTractorDist = T.dist || 0; if (S.rearOn && S.rear === 'plow' && S.liftT < .5) T.plowDist = (T.plowDist || 0) + dT; }
   if (plowWheelRig && S.rearOn && S.rear === 'plow') applyWheelRig(plowWheelRig, -(T.plowDist || 0)); // govde pi donuk: yon tersi duzeltildi
   if (S.rearOn && S.rear === 'seeder' && S.liftT < .5) seederRollers.forEach(o => { o.g.rotation.x -= T.speed * dt / o.r; }); // ters donus duzeltildi (govde pi donuk)
