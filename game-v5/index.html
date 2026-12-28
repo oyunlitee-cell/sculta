@@ -8,6 +8,7 @@
   #ui{position:fixed;left:12px;top:12px;background:#fffd;padding:12px;border-radius:12px;width:215px;font-size:14px}
   #ui button{width:100%;margin-top:5px;padding:7px;border:0;border-radius:7px;background:#ddd;cursor:pointer;text-align:left}
   #ui button.on{background:#e5392d;color:#fff}
+  #ui button.sz{width:auto;display:inline-block;margin:3px 3px 0 0;padding:5px 9px}
   #uiToggle{position:fixed;right:12px;top:12px;z-index:11;width:44px;height:44px;border-radius:50%;border:2px solid #ffffffcc;background:#374f38;color:#fff;font-size:20px;cursor:pointer}
   body.clean-ui #ui{display:none !important}
   .bar{height:10px;background:#ccc;border-radius:5px;overflow:hidden;margin:3px 0 8px}
@@ -40,7 +41,10 @@
   <button id="rearSeeder" class="only-tractor">Mibzer tak</button>
   <button id="rearCrate" class="only-tractor">Kasa tak</button>
   <button id="reset">R · Tarlayı yenile</button>
-  <button id="variantBtn">📏 Boyut varyantı: Orijinal düzen (V)</button>
+  <div style="margin-top:8px">🚜 <b>Traktör boyu</b><br>
+    <button class="sz" data-tscale="0.7" title="Traktör ×0.7">Küçük</button><button class="sz" data-tscale="0.85" title="Traktör ×0.85">Biraz Küçük</button><button class="sz on" data-tscale="1" title="Traktör ×1 (orijinal)">Normal Boy</button></div>
+  <div style="margin-top:6px">🌾 <b>Biçerdöver boyu</b><br>
+    <button class="sz on" data-cscale="1" title="Biçerdöver ×1 (orijinal)">Normal Boy</button><button class="sz" data-cscale="1.25" title="Biçerdöver ×1.25">Biraz Büyük</button><button class="sz" data-cscale="1.5" title="Biçerdöver ×1.5">Büyük</button></div>
   <button id="export" class="only-combine">GLB olarak indir</button>
 </div>
 <script type="module">
@@ -701,15 +705,22 @@ const SIZE_VARIANTS = [
   { name: 'Büyük biçerdöver ×1.5', combine: 1.5, tractor: 1 }
 ];
 let sizeVariant = 0, combineScale = 1, tractorScale = 1;
+function syncSizeButtons() {
+  document.querySelectorAll('[data-tscale]').forEach(b => b.classList.toggle('on', parseFloat(b.dataset.tscale) === tractorScale));
+  document.querySelectorAll('[data-cscale]').forEach(b => b.classList.toggle('on', parseFloat(b.dataset.cscale) === combineScale));
+}
+function matchSizePreset() { sizeVariant = SIZE_VARIANTS.findIndex(v => v.combine === combineScale && v.tractor === tractorScale); }
+function setTractorScale(sc) { tractorScale = sc; if (tractorRoot) tractorRoot.scale.setScalar(tractorScale); matchSizePreset(); syncSizeButtons(); }
+function setCombineScale(sc) {
+  combineScale = sc;
+  combine.root.scale.setScalar(combineScale);
+  combine.root.position.y = -0.03 * (combineScale - 1); // tekerlek tabani (3cm pay orijinaldeki gibi kalir)
+  matchSizePreset(); syncSizeButtons();
+}
 function applySizeVariant(i) {
   sizeVariant = ((i % SIZE_VARIANTS.length) + SIZE_VARIANTS.length) % SIZE_VARIANTS.length;
   const v = SIZE_VARIANTS[sizeVariant];
-  combineScale = v.combine; tractorScale = v.tractor;
-  combine.root.scale.setScalar(combineScale);
-  combine.root.position.y = -0.03 * (combineScale - 1); // tekerlek tabani (3cm pay orijinaldeki gibi kalir)
-  if (tractorRoot) tractorRoot.scale.setScalar(tractorScale);
-  const el = document.getElementById('variantBtn');
-  if (el) el.textContent = '📏 Boyut varyantı: ' + v.name + ' (V)';
+  setCombineScale(v.combine); setTractorScale(v.tractor);
 }
 function cycleSizeVariant() { applySizeVariant(sizeVariant + 1); }
 const hot = { KeyQ: 'header', KeyE: 'thresher', KeyF: 'pipe', KeyG: 'unload', KeyL: 'lights', KeyN: 'night', KeyH: 'lift' };
@@ -737,7 +748,9 @@ $('rearPlow').onclick = e => { setRear('plow'); e.currentTarget.blur(); };
 $('rearSeeder').onclick = e => { setRear('seeder'); e.currentTarget.blur(); };
 $('rearCrate').onclick = e => { setRear('crate'); e.currentTarget.blur(); };
 $('reset').onclick = e => { reset(); e.currentTarget.blur(); };
-$('variantBtn').onclick = e => { cycleSizeVariant(); e.currentTarget.blur(); };
+document.querySelectorAll('[data-tscale]').forEach(b => b.onclick = e => { setTractorScale(parseFloat(b.dataset.tscale)); e.currentTarget.blur(); });
+document.querySelectorAll('[data-cscale]').forEach(b => b.onclick = e => { setCombineScale(parseFloat(b.dataset.cscale)); e.currentTarget.blur(); });
+syncSizeButtons();
 
 // Serbest kamera: surmuyorken fareyle surukleyerek gez, araca tiklayinca bin (tekrar tikla/Esc: in)
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
