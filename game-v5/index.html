@@ -20,21 +20,22 @@
 }}
 </script>
 </head>
-<body>
+<body class="clean-ui">
 <button id="uiToggle" title="Yazıları aç/kapat">👁️</button>
 <div id="ui">
-  Depo <span id="tankTxt"></span><div class="bar"><div id="tankBar"></div></div>
-  Römork <span id="trailerTxt"></span><div class="bar"><div id="trailerBar"></div></div>
+  <div class="only-combine">Depo <span id="tankTxt"></span><div class="bar"><div id="tankBar"></div></div>
+  Römork <span id="trailerTxt"></span><div class="bar"><div id="trailerBar"></div></div></div>
+  <div id="freeHint">Serbest Görünüm — binmek için bir araca tıkla</div>
   <div>Araç: <span id="vehTxt">Serbest Görünüm</span> (Tab: değiştir)<br>Sürüş: WASD / ok tuşları<br>Zoom: fare tekerleği</div>
-  <button data-k="header">Q · Tablayı indir</button>
-  <button data-k="thresher">E · Biçme sistemi</button>
-  <button data-k="pipe">F · Boşaltma borusu</button>
-  <button data-k="unload">G · Tahılı boşalt</button>
+  <button data-k="header" class="only-combine">Q · Tablayı indir</button>
+  <button data-k="thresher" class="only-combine">E · Biçme sistemi</button>
+  <button data-k="pipe" class="only-combine">F · Boşaltma borusu</button>
+  <button data-k="unload" class="only-combine">G · Tahılı boşalt</button>
   <button data-k="lights">L · Farlar</button>
   <button data-k="night">N · Gece</button>
-  <button data-k="plow">H · Pulluğu kaldır/indir</button>
+  <button data-k="plow" class="only-tractor">H · Pulluğu kaldır/indir</button>
   <button id="reset">R · Tarlayı yenile</button>
-  <button id="export">GLB olarak indir</button>
+  <button id="export" class="only-combine">GLB olarak indir</button>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -247,11 +248,12 @@ function makeWheelRig(root, stopAt, names, mode){
     for (const q of pts) for (let k = 0; k < 3; k++) { if (q[k] < mn[k]) mn[k] = q[k]; if (q[k] > mx[k]) mx[k] = q[k]; }
     centers.push({ x: (mn[0]+mx[0])/2, y: (mn[1]+mx[1])/2, z: (mn[2]+mx[2])/2, r: Math.max((mx[1]-mn[1])/2, (mx[2]-mn[2])/2) });
   };
-  const b0 = parts[0].base;
+  const srcPart = parts.find(pt => pt.mesh.name.toLowerCase().includes('tires')) || parts[0];
+  const b0 = srcPart.base;
   if (mode === 'quad') {
     for (const fs of [1,-1]) for (const ss of [1,-1]) {
       const pts = [];
-      for (let i = 0; i < parts[0].count; i++) {
+      for (let i = 0; i < srcPart.count; i++) {
         const x = b0[i*3], z = b0[i*3+2];
         if (Math.sign(z) === fs && Math.sign(x) === ss) pts.push([x, b0[i*3+1], z]);
       }
@@ -259,7 +261,7 @@ function makeWheelRig(root, stopAt, names, mode){
     }
   } else {
     const pts = [];
-    for (let i = 0; i < parts[0].count; i++) pts.push([b0[i*3], b0[i*3+1], b0[i*3+2]]);
+    for (let i = 0; i < srcPart.count; i++) pts.push([b0[i*3], b0[i*3+1], b0[i*3+2]]);
     if (pts.length) addCenter(pts);
   }
   for (const part of parts) {
@@ -309,9 +311,11 @@ tLoader.load('assets/tractor_-_game_asset.glb', g => {
   wrap.position.set(-8, 0, -6);
   wrap.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   scene.add(wrap); tractorRoot = wrap;
-  wheelRig = makeWheelRig(wrap, wrap, ['tires', 'BLACk'], 'quad');
-  wrap.traverse(o => { if (o.isMesh && o.name.includes('WHITE')) { o.material = o.material.clone(); o.material.emissive.setHex(0xffdd99); o.material.emissiveIntensity = 0; tractorLightMat = o.material; } });
-  tractorSpots = [-0.35, 0.35].map(x => { const sp = new THREE.SpotLight(0xffe2a0, 0, 16, .55, .6, 1.4); sp.position.set(x, 1.35, 1.85); sp.target.position.set(x * 1.6, 0, 7); wrap.add(sp, sp.target); return sp; });
+  try {
+    wheelRig = makeWheelRig(wrap, wrap, ['tires', 'BLACk'], 'quad');
+    wrap.traverse(o => { if (o.isMesh && o.name.includes('WHITE')) { o.material = o.material.clone(); o.material.emissive.setHex(0xffdd99); o.material.emissiveIntensity = 0; tractorLightMat = o.material; } });
+    tractorSpots = [-0.35, 0.35].map(x => { const sp = new THREE.SpotLight(0xffe2a0, 0, 16, .55, .6, 1.4); sp.position.set(x, 1.35, 1.85); sp.target.position.set(x * 1.6, 0, 7); wrap.add(sp, sp.target); return sp; });
+  } catch (e) { console.warn('Traktor rig hatasi', e); }
 }, undefined, e => console.warn('Traktor yuklenemedi', e));
 tLoader.load('assets/plow_lowpoly.glb', g => {
   const model = g.scene;
@@ -416,7 +420,14 @@ const S = { header: false, thresher: false, pipe: false, unload: false, lights: 
 let veh = 'combine', driving = false;
 const freeCam = { x: -4, z: -6 };
 const camPos = new THREE.Vector3(freeCam.x, 0, freeCam.z);
-function syncVehLabel(){ const el = document.getElementById('vehTxt'); if (el) el.textContent = !driving ? 'Serbest Görünüm' : (veh === 'combine' ? 'Biçerdöver' : 'Traktör'); }
+function syncVehLabel(){
+  const el = document.getElementById('vehTxt');
+  if (el) el.textContent = !driving ? 'Serbest Görünüm' : (veh === 'combine' ? 'Biçerdöver' : 'Traktör');
+  document.querySelectorAll('.only-combine').forEach(e => { e.style.display = (driving && veh === 'combine') ? '' : 'none'; });
+  document.querySelectorAll('.only-tractor').forEach(e => { e.style.display = (driving && veh === 'tractor') ? '' : 'none'; });
+  const fh = document.getElementById('freeHint'); if (fh) fh.style.display = driving ? 'none' : '';
+}
+syncVehLabel();
 document.getElementById('uiToggle').onclick = () => document.body.classList.toggle('clean-ui');
 const keys = {};
 const $ = id => document.getElementById(id);
@@ -462,8 +473,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   const wpp = (2 * zoom) / innerHeight;
   const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0); right.y = 0; right.normalize();
   const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
-  freeCam.x -= (right.x * dx + fwd.x * dy) * wpp;
-  freeCam.z -= (right.z * dx + fwd.z * dy) * wpp;
+  freeCam.x -= (right.x * dx - fwd.x * dy) * wpp;
+  freeCam.z -= (right.z * dx - fwd.z * dy) * wpp;
   freeCam.x = THREE.MathUtils.clamp(freeCam.x, -60, 60);
   freeCam.z = THREE.MathUtils.clamp(freeCam.z, -60, 60);
 });
