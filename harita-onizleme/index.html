@@ -118,6 +118,8 @@ const hintEl = document.getElementById('hint');
 const HINT_OFF = 'Sürükle: gez • Tekerlek: zoom';
 let plowMode = false, plowing = false, lastPlow = null, plowDirty = false;
 let plowHeading = null; // yumusatilmis surus yonu (tuval uzayi): cizgiler kaymasin diye
+let strokeDist = 0; // bu surusde gidilen toplam mesafe (genislik carpani bununla yavas degisir)
+let lastPlowUpload = 0, forcePlowUpload = false;
 let seedMode = false, harvestMode = false, lastActionPt = null, grain = 0;
 const plowedCells = new Set(); // pullukla surulen hucreler (0,25 m): bugday sadece buraya ekilir
 const raycaster = new THREE.Raycaster();
@@ -177,6 +179,7 @@ function spawnPlowClumps(aPt, bPt, ux, uy) {
       const off = (Math.random() * 2 - 1) * (effW / 2);
       const along = (Math.random() * 2 - 1) * .09;
       const x = cx + ux * along + (-uy) * off, z = cz + uy * along + ux * off;
+      if (Math.abs(x) > SIDE / 2 - .03 || Math.abs(z) > SIDE / 2 - .03) continue; // tarla disi: parca dogmaz
       const sc = .04 + Math.random() * .08;              // merkezdeki gibi: hepsi kucuk
       const sy = sc * (.22 + Math.random() * .2);        // merkezdeki gibi: basik, gommulu hissi
       clumpTmpPos.set(x, .014 + sy * .15, z);
@@ -225,12 +228,19 @@ function drawPlowSegment(aPt, bPt) {
   }
   const pxv = -uy, pyv = ux; // dik yon (yumusatilmis yone gore)
   const ang = Math.atan2(uy, ux);
+  const segLenM = distPx / PX_PER_M;
+  const widthAt = d => { // 0,8 m'lik hucrelerde rastgele deger, arasi smoothstep: kenar titremez, hafif dalgalanir
+    const cell = Math.floor(d / .8), fr = (d / .8) - cell;
+    const h = c => { const v = Math.sin(c * 12.9898) * 43758.5453; return v - Math.floor(v); };
+    const sm = fr * fr * (3 - 2 * fr);
+    return .97 + (h(cell) * (1 - sm) + h(cell + 1) * sm) * .06;
+  };
   // surulen hucreleri isaretle: bugday ekme yalniz bu hucrelere izin verir
   {
     const lenM = distPx / PX_PER_M;
     const mSteps = Math.max(1, Math.ceil(lenM / .2));
     const effWm = PLOW_W * plowScale;
-    const across = Math.max(1, Math.round(effWm / .12));
+    const across = Math.max(1, Math.round(effWm / .24)); // hucre 0,25 m; adim 0,24 m bosluk birakmaz
     for (let i = 0; i <= mSteps; i++) {
       const t = i / mSteps;
       const wx = aPt.x + (bPt.x - aPt.x) * t, wz = aPt.z + (bPt.z - aPt.z) * t;
@@ -241,7 +251,7 @@ function drawPlowSegment(aPt, bPt) {
       }
     }
   }
-  const steps = Math.max(1, Math.ceil(distPx / PX_PER_M / .055));
+  const steps = Math.max(1, Math.ceil(distPx / PX_PER_M / .1));
   const stepR = .09 * PX_PER_M; // adım boyu yarıçapı (m)
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -252,7 +262,7 @@ function drawPlowSegment(aPt, bPt) {
     plowCtx.rotate(ang);
     plowCtx.globalAlpha = .96;
     plowCtx.fillStyle = SOIL_FILL[Math.floor(Math.random() * SOIL_FILL.length)];
-    const halfW = (PLOW_W * plowScale / 2) * PX_PER_M * (.94 + Math.random() * .12);
+    const halfW = (PLOW_W * plowScale / 2) * PX_PER_M * widthAt(strokeDist + t * segLenM); // ziplama yok: yavas degisim
     plowCtx.beginPath();
     plowCtx.ellipse(0, 0, stepR, halfW, 0, 0, 7);
     plowCtx.fill();
@@ -282,6 +292,7 @@ function drawPlowSegment(aPt, bPt) {
     }
   }
   spawnPlowClumps(aPt, bPt, ux, uy); // surulen yere ayni toprak parcaliklari serpilir
+  strokeDist += segLenM;
   plowCtx.globalAlpha = 1;
   plowDirty = true;
 }
@@ -316,6 +327,7 @@ function growthF(age) { // V5 ile birebir ayni formul: 15 sn yari boy, 30 sn tam
 }
 function plantAt(x, z) {
   if (plants.length >= MAX_WHEAT) return;
+  if (Math.abs(x) > SIDE / 2 - .05 || Math.abs(z) > SIDE / 2 - .05) return; // tarla disi ekim yok
   if (!plowedCells.has(Math.floor(x / .25) + ',' + Math.floor(z / .25))) return; // yalniz surulmus toprak
   const key = Math.floor(x / .22) + ',' + Math.floor(z / .22);
   if (plantedCells.has(key)) return;
@@ -346,22 +358,21 @@ function seedSegment(a, b) {
 }
 function harvestSegment(a, b) {
   const now = performance.now() / 1000;
-  const dist = Math.hypot(b.x - a.x, b.z - a.z);
-  const steps = Math.max(1, Math.ceil(dist / .1));
   const radius = PLOW_W * plowScale / 2 + .15;
+  const abx = b.x - a.x, abz = b.z - a.z;
+  const len2 = abx * abx + abz * abz;
   let changed = false;
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t;
-    for (let j = plants.length - 1; j >= 0; j--) {
-      const p = plants[j];
-      const dx = p.x - px, dz = p.z - pz;
-      if (dx * dx + dz * dz <= radius * radius && now - p.born >= 30) {
-        plants.splice(j, 1);
-        if (stubbles.length < MAX_WHEAT) stubbles.push({ x: p.x, z: p.z, rot: p.rot, jit: p.jit, goldHex: p.goldHex });
-        grain += 18 + Math.floor(Math.random() * 12);
-        changed = true;
-      }
+  for (let j = plants.length - 1; j >= 0; j--) {
+    const p = plants[j];
+    if (now - p.born < 30) continue;
+    let t = 0;
+    if (len2 > 1e-9) { t = ((p.x - a.x) * abx + (p.z - a.z) * abz) / len2; t = Math.max(0, Math.min(1, t)); }
+    const dx = p.x - (a.x + abx * t), dz = p.z - (a.z + abz * t);
+    if (dx * dx + dz * dz <= radius * radius) {
+      plants.splice(j, 1);
+      if (stubbles.length < MAX_WHEAT) stubbles.push({ x: p.x, z: p.z, rot: p.rot, jit: p.jit, goldHex: p.goldHex });
+      grain += 18 + Math.floor(Math.random() * 12);
+      changed = true;
     }
   }
   if (changed) {
@@ -454,7 +465,7 @@ function refreshModeButtons() {
 }
 function setOnlyMode(which) {
   plowMode = which === 'plow'; seedMode = which === 'seed'; harvestMode = which === 'harvest';
-  plowing = false; lastPlow = null; plowHeading = null; lastActionPt = null;
+  plowing = false; lastPlow = null; plowHeading = null; lastActionPt = null; strokeDist = 0;
   refreshModeButtons();
 }
 plowBtn.onclick = () => setOnlyMode(plowMode ? null : 'plow');
@@ -485,7 +496,7 @@ updateCamera();
 let dragging = false, lastX = 0, lastY = 0;
 renderer.domElement.addEventListener('pointerdown', e => {
   if (plowMode || seedMode || harvestMode) {
-    plowing = true; lastPlow = null; plowHeading = null;
+    plowing = true; lastPlow = null; plowHeading = null; strokeDist = 0;
     if (plowMode) plowAlong(e);
     else {
       const pt = groundPoint(e);
@@ -495,7 +506,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   }
   else { dragging = true; lastX = e.clientX; lastY = e.clientY; }
 });
-addEventListener('pointerup', () => { dragging = false; plowing = false; lastPlow = null; plowHeading = null; lastActionPt = null; });
+addEventListener('pointerup', () => { dragging = false; plowing = false; lastPlow = null; plowHeading = null; lastActionPt = null; forcePlowUpload = true; });
 addEventListener('pointermove', e => {
   if (plowing) {
     if (plowMode) plowAlong(e);
@@ -525,7 +536,9 @@ addEventListener('wheel', e => {
 }, { passive: true });
 
 renderer.setAnimationLoop(() => {
-  if (plowDirty) { plowTex.needsUpdate = true; plowDirty = false; }
+  if (plowDirty && (forcePlowUpload || performance.now() - lastPlowUpload >= 40)) {
+    plowTex.needsUpdate = true; plowDirty = false; forcePlowUpload = false; lastPlowUpload = performance.now();
+  }
   if (clumpsDirty) {
     plowClumpMesh.count = clumpCount;
     plowClumpMesh.instanceMatrix.needsUpdate = true;
