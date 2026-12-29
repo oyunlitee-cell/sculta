@@ -38,7 +38,7 @@ import * as THREE from 'three';
    4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin. (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm: izometrik (oyundaki eski bakış açısı); alt köşe ekran tabanına değiyor.
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin. (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm: izometrik (açıya dokunulmadı); arazi 45° dönük kare, taban kenarı ekran tabanında.
    ================================================================ */
 const AREA = 4000;                   // m²
 const SIDE = Math.sqrt(AREA);        // ≈63,25 m
@@ -51,7 +51,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
 const _aspect0 = innerWidth / innerHeight;
-let zoom = Math.max(SIDE * .428, SIDE * .721 / _aspect0); // izometrik görünüm: köşeler ekrana değsin (alt köşe tabana otursun)
+let zoom = Math.max(SIDE * .302, SIDE * .51 / _aspect0); // izometrik: donen kare ekrana degsin (taban kenari tabanda)
 function resize() {
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
@@ -103,7 +103,9 @@ function makeGrassTexture() {
 }
 /* ---------- ZEMİN: sıfırdan tek yeşil kutu (üstü y=0, alanı tam 250 m²) ---------- */
 const groundMat = new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: .95 });
-const ground = new THREE.Mesh(new THREE.BoxGeometry(SIDE, .2, SIDE), groundMat);
+const groundGeo = new THREE.BoxGeometry(SIDE, .2, SIDE);
+groundGeo.rotateY(Math.PI / 4); // arazi kare: 45 derece donuk, izometrik bakista taban kenari ekrana paralel (kamera acisina dokunulmaz)
+const ground = new THREE.Mesh(groundGeo, groundMat);
 ground.position.set(0, -.1, 0);
 ground.receiveShadow = true;
 ground.name = 'Ground4000';
@@ -146,6 +148,7 @@ plowTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 plowTex.colorSpace = THREE.SRGBColorSpace;
 const plowPlaneGeo = new THREE.PlaneGeometry(SIDE, SIDE);
 plowPlaneGeo.rotateX(-Math.PI / 2);
+plowPlaneGeo.rotateY(Math.PI / 4); // zeminle ayni donus: boya arazinin uzerine oturur
 const plowPlane = new THREE.Mesh(plowPlaneGeo, new THREE.MeshStandardMaterial({
   map: plowTex, transparent: true, depthWrite: false, roughness: 1
 }));
@@ -174,6 +177,7 @@ const clumpTmpQuat = new THREE.Quaternion(), clumpTmpScale = new THREE.Vector3()
 const clumpTmpEuler = new THREE.Euler(), clumpTmpColor = new THREE.Color();
 function spawnPlowClumps(aPt, bPt, ux, uy) {
   if (clumpCount >= MAX_CLUMPS) return;
+  const wdx = (ux + uy) * Math.SQRT1_2, wdz = (uy - ux) * Math.SQRT1_2; // tuval yonu -> dunya yonu (arazi 45 donuk)
   const distM = Math.hypot(bPt.x - aPt.x, bPt.z - aPt.z);
   const steps = Math.max(1, Math.ceil(distM / .18));
   const effW = PLOW_W * plowScale;
@@ -188,8 +192,8 @@ function spawnPlowClumps(aPt, bPt, ux, uy) {
       if (clumpCount >= MAX_CLUMPS) return;
       const off = (Math.random() * 2 - 1) * (effW / 2);
       const along = (Math.random() * 2 - 1) * .09;
-      const x = cx + ux * along + (-uy) * off, z = cz + uy * along + ux * off;
-      if (Math.abs(x) > SIDE / 2 - .03 || Math.abs(z) > SIDE / 2 - .03) continue; // tarla disi: parca dogmaz
+      const x = cx + wdx * along + (-wdz) * off, z = cz + wdz * along + wdx * off;
+      if (!inField(x, z, .03)) continue; // tarla disi: parca dogmaz
       const sc = .04 + Math.random() * .08;              // merkezdeki gibi: hepsi kucuk
       const sy = sc * (.22 + Math.random() * .2);        // merkezdeki gibi: basik, gommulu hissi
       clumpTmpPos.set(x, .014 + sy * .15, z);
@@ -209,11 +213,17 @@ function spawnPlowClumps(aPt, bPt, ux, uy) {
 /* Dunya (x,z) -> tuval pikseli. Gercek PlaneGeometry UV olcumunde tuval ustu
    (py=0) z=-kenara karsilik gelir; o yuzden py'de z AYNI isaretli kullanilir.
    ( onceki ters isaret boyayi farenin ayna goruntusune ceviriyordu ) */
-function toPx(pt) {
+function toPx(pt) { // arazi 45 derece donuk: dunya (x,z) -> arazinin yerel (lx,lz) -> tuval pikseli
+  const lx = (pt.x - pt.z) * Math.SQRT1_2;
+  const lz = (pt.x + pt.z) * Math.SQRT1_2;
   return {
-    x: (.5 + pt.x / SIDE) * PLOW_PX,
-    y: (.5 + pt.z / SIDE) * PLOW_PX
+    x: (.5 + lx / SIDE) * PLOW_PX,
+    y: (.5 + lz / SIDE) * PLOW_PX
   };
+}
+function inField(x, z, m) { // donuk kare arazinin icinde mi (kenar payi m)
+  const lx = (x - z) * Math.SQRT1_2, lz = (x + z) * Math.SQRT1_2;
+  return Math.abs(lx) <= SIDE / 2 - m && Math.abs(lz) <= SIDE / 2 - m;
 }
 const SOIL_FILL = ['#8a5a2e', '#85592c', '#916231', '#7d5228'];
 // surum cizgileri her ~0,24 m'de bir, adet genislikle buyur
@@ -251,12 +261,13 @@ function drawPlowSegment(aPt, bPt) {
     const mSteps = Math.max(1, Math.ceil(lenM / .2));
     const effWm = PLOW_W * plowScale;
     const across = Math.max(2, Math.ceil(effWm / .2) + 1); // hucre 0,25 m; nokta araligi <=0,2 m: bosluk kalmaz
+    const wdx = (ux + uy) * Math.SQRT1_2, wdz = (uy - ux) * Math.SQRT1_2; // tuval yonu -> dunya yonu (arazi 45 donuk)
     for (let i = 0; i <= mSteps; i++) {
       const t = i / mSteps;
       const wx = aPt.x + (bPt.x - aPt.x) * t, wz = aPt.z + (bPt.z - aPt.z) * t;
       for (let a = 0; a < across; a++) {
         const off = -(effWm / 2) + (a / (across - 1)) * effWm;
-        const mxp = wx + (-uy) * off, mzp = wz + ux * off; // dik yon: (-uy, ux)
+        const mxp = wx + (-wdz) * off, mzp = wz + wdx * off; // dik yon dunyada
         const cellKey = Math.floor(mxp / .25) + ',' + Math.floor(mzp / .25);
         plowedCells.add(cellKey);
         const pl = plantsByCell.get(cellKey);
@@ -350,7 +361,7 @@ function growthF(age) { // V5 ile birebir ayni formul: 15 sn yari boy, 30 sn tam
 }
 function plantAt(x, z) {
   if (plants.length >= MAX_WHEAT) return;
-  if (Math.abs(x) > SIDE / 2 - .05 || Math.abs(z) > SIDE / 2 - .05) return; // tarla disi ekim yok
+  if (!inField(x, z, .05)) return; // tarla disi ekim yok
   if (!plowedCells.has(Math.floor(x / .25) + ',' + Math.floor(z / .25))) return; // yalniz surulmus toprak
   const key = Math.floor(x / .22) + ',' + Math.floor(z / .22);
   if (plantedCells.has(key)) return;
@@ -522,8 +533,8 @@ clearBtn.onclick = () => {
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
-{ // alt kose ekranin tabanina degsin: ilk acilista gorunumu asagi kaydir
-  const GAP = zoom - SIDE * .4193; // alt kose ile ekran tabani arasi (dunya birimi)
+{ // taban kenari ekranin tabanina degsin: ilk acilista gorunumu asagi kaydir
+  const GAP = zoom - SIDE * .2963; // taban kenari ile ekran tabani arasi (dunya birimi)
   if (GAP > 0) {
     const d = Math.min(GAP / .593, 34); // kaydirma mesafesi
     camTarget.x -= d * Math.SQRT1_2;
