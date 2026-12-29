@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>1.000 m² Zemin</title>
+<title>4.000 m² Zemin</title>
 <style>
   body{margin:0;overflow:hidden;font-family:system-ui,sans-serif;background:#8ec9e8}
   #hint{position:fixed;left:10px;bottom:10px;background:#ffffffd9;border-radius:8px;padding:4px 8px;font-size:11px;color:#23401f}
@@ -35,13 +35,13 @@
 import * as THREE from 'three';
 
 /* ================================================================
-   1.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
+   4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
-   - Alan: 1.000 m²  (kenar = sqrt(1000) ≈ 31,62 m, kare)
+   - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
    - Görsel öğeler: hafif çimen dokulu yeşil zemin.
    ================================================================ */
-const AREA = 1000;                   // m²
-const SIDE = Math.sqrt(AREA);        // ≈31,62 m
+const AREA = 4000;                   // m²
+const SIDE = Math.sqrt(AREA);        // ≈63,25 m
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -64,8 +64,9 @@ resize();
 const hemi = new THREE.HemisphereLight(0xffffff, 0x9bb36a, 1.6);
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.5);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 300 });
+sun.shadow.mapSize.set(4096, 4096); // alanla orantili golge netligi
+Object.assign(sun.shadow.camera, { left: -SIDE * .8, right: SIDE * .8, top: SIDE * .8, bottom: -SIDE * .8, near: 1, far: 300 });
+sun.shadow.camera.updateProjectionMatrix(); // alanla orantili golge kapsama (koseler dahil)
 sun.shadow.normalBias = .03;
 sun.position.set(-20, 50, 25);
 scene.add(hemi, sun, sun.target);
@@ -104,7 +105,7 @@ const groundMat = new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roug
 const ground = new THREE.Mesh(new THREE.BoxGeometry(SIDE, .2, SIDE), groundMat);
 ground.position.set(0, -.1, 0);
 ground.receiveShadow = true;
-ground.name = 'Ground1000';
+ground.name = 'Ground4000';
 scene.add(ground);
 
 /* ---------- PULLUK MODU: butonla acilir, fare gercekten surer ----------
@@ -127,7 +128,7 @@ const raycaster = new THREE.Raycaster();
 /* Boyama tuvali: tum zemin uzerinde seffaf katman, surdukce uzerine cizilir */
 const PLOW_W = 1.05;                 // pulluk genisligi (m, x1'de)
 let plowScale = 1;                 // buyutme carpani: x1 x2 x3 x4 x5
-const PLOW_PX = 2048;                // tuval cozunurlugu (1.000 m2'de de ~65 px/m, cizim kalitesi ayni)
+const PLOW_PX = 4096;                // tuval cozunurlugu (4.000 m2'de de ~65 px/m, cizim kalitesi ayni)
 const PX_PER_M = PLOW_PX / SIDE;
 const plowCanvas = document.createElement('canvas');
 plowCanvas.width = plowCanvas.height = PLOW_PX;
