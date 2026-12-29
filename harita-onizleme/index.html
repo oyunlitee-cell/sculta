@@ -8,6 +8,7 @@
   #hint{position:fixed;left:12px;bottom:12px;background:#ffffffd9;border-radius:10px;padding:8px 12px;font-size:13px;color:#23401f}
   #plowBtn{position:fixed;left:12px;top:12px;border:0;border-radius:12px;padding:10px 16px;font-size:15px;font-weight:700;background:#ffffffd9;color:#4a3208;cursor:pointer;box-shadow:0 2px 8px #0003}
   #plowBtn.on{background:#ffd23e;color:#4a3208}
+  #clearBtn{position:fixed;left:12px;top:62px;border:0;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;background:#ffffffd9;color:#23401f;cursor:pointer;box-shadow:0 2px 8px #0003}
 </style>
 <script type="importmap">
 {"imports":{
@@ -19,6 +20,7 @@
 <body>
 <div id="hint">Sürükle: gez &nbsp;•&nbsp; Fare tekerleği: yakınlaştır / uzaklaştır</div>
 <button id="plowBtn">🚜 Pulluk: Kapalı</button>
+<button id="clearBtn">↺ Sürülenleri temizle</button>
 <script type="module">
 import * as THREE from 'three';
 
@@ -174,16 +176,96 @@ for (let i = 0; i < 170; i++) {
   scene.add(m);
 }
 
-/* ---------- PULLUK MODU: butonla acilir, fare cimeni surer ---------- */
+/* ---------- PULLUK MODU: butonla acilir, fare gercekten surer ----------
+   Eski hal: zemine duz oval lekeler basiyordu (benek benek duruyordu).
+   Yeni hal: fare hattı boyanır — surulen yer surum cizgili topraga donusur. */
 const plowBtn = document.getElementById('plowBtn');
+const clearBtn = document.getElementById('clearBtn');
 const hintEl = document.getElementById('hint');
 const HINT_OFF = 'Sürükle: gez • Fare tekerleği: yakınlaştır / uzaklaştır';
-let plowMode = false, plowing = false, lastPlow = null, plowStamps = 0;
+let plowMode = false, plowing = false, lastPlow = null, plowDirty = false;
 const raycaster = new THREE.Raycaster();
-const plowGeo = new THREE.CircleGeometry(1, 14);
-plowGeo.rotateX(-Math.PI / 2);
-const plowMats = [0x7a4a20, 0x8a5a2e, 0x6e4525].map(c =>
-  new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+
+/* Boyama tuvali: tum zemin uzerinde seffaf katman, surdukce uzerine cizilir */
+const PLOW_W = 1.05;                 // pulluk genisligi (m)
+const PLOW_PX = 1024;                // tuval cozunurlugu
+const PX_PER_M = PLOW_PX / SIDE;
+const plowCanvas = document.createElement('canvas');
+plowCanvas.width = plowCanvas.height = PLOW_PX;
+const plowCtx = plowCanvas.getContext('2d');
+const plowTex = new THREE.CanvasTexture(plowCanvas);
+plowTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+plowTex.colorSpace = THREE.SRGBColorSpace;
+const plowPlaneGeo = new THREE.PlaneGeometry(SIDE, SIDE);
+plowPlaneGeo.rotateX(-Math.PI / 2);
+const plowPlane = new THREE.Mesh(plowPlaneGeo, new THREE.MeshStandardMaterial({
+  map: plowTex, transparent: true, depthWrite: false, roughness: 1
+}));
+plowPlane.position.y = .012;
+plowPlane.receiveShadow = true;
+plowPlane.name = 'PlowPaint';
+plowPlane.renderOrder = 2;
+scene.add(plowPlane);
+
+/* Dunya (x,z) -> tuval pikseli. PlaneGeometry rotateX(-90) sonrasi
+   tuval ustu z=+kenara karsilik gelir; o yuzden py'de z ters isaretli. */
+function toPx(pt) {
+  return {
+    x: (.5 + pt.x / SIDE) * PLOW_PX,
+    y: (.5 - pt.z / SIDE) * PLOW_PX
+  };
+}
+const SOIL_FILL = ['#8a5a2e', '#85592c', '#916231', '#7d5228'];
+const FURROW_OFF = [-.36, -.12, .12, .36]; // surum cizgisi mesafeleri (m)
+function drawPlowSegment(aPt, bPt) {
+  const A = toPx(aPt), B = toPx(bPt);
+  const dx = B.x - A.x, dy = B.y - A.y;
+  const distPx = Math.hypot(dx, dy);
+  const ux = distPx > 0 ? dx / distPx : 1, uy = distPx > 0 ? dy / distPx : 0;
+  const pxv = -uy, pyv = ux; // dik youn (tuval uzayi)
+  const ang = Math.atan2(uy, ux);
+  const steps = Math.max(1, Math.ceil(distPx / PX_PER_M / .055));
+  const stepR = .09 * PX_PER_M; // adım boyu yarıçapı (m)
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = A.x + dx * t, cy = A.y + dy * t;
+    // 1) toprak taban: hafif titrek genislikte üst üste elipsler (devamli serit)
+    plowCtx.save();
+    plowCtx.translate(cx, cy);
+    plowCtx.rotate(ang);
+    plowCtx.globalAlpha = .96;
+    plowCtx.fillStyle = SOIL_FILL[Math.floor(Math.random() * SOIL_FILL.length)];
+    const halfW = (PLOW_W / 2) * PX_PER_M * (.94 + Math.random() * .12);
+    plowCtx.beginPath();
+    plowCtx.ellipse(0, 0, stepR, halfW, 0, 0, 7);
+    plowCtx.fill();
+    plowCtx.restore();
+    // 2) sürüm çizgileri: koyu cikinti + acik sirt cizgileri, yone paralel
+    plowCtx.lineCap = 'round';
+    plowCtx.lineWidth = .13 * PX_PER_M;
+    plowCtx.globalAlpha = .5;
+    for (let f = 0; f < FURROW_OFF.length; f++) {
+      const off = FURROW_OFF[f] * PX_PER_M;
+      plowCtx.strokeStyle = f % 2 ? '#a4713a' : '#6b4423';
+      plowCtx.beginPath();
+      plowCtx.moveTo(cx - ux * stepR * 1.5 + pxv * off, cy - uy * stepR * 1.5 + pyv * off);
+      plowCtx.lineTo(cx + ux * stepR * 1.5 + pxv * off, cy + uy * stepR * 1.5 + pyv * off);
+      plowCtx.stroke();
+    }
+    // 3) kenar dagilmasi: seridin disina sacilan kucuk toprak benekleri (tuy gecis)
+    plowCtx.globalAlpha = .45;
+    for (let k = 0; k < 5; k++) {
+      const off = (Math.random() * 2 - 1) * (PLOW_W / 2 + .22) * PX_PER_M;
+      const along = (Math.random() * 2 - 1) * .3 * PX_PER_M;
+      plowCtx.fillStyle = Math.random() < .5 ? '#7d5228' : '#916231';
+      plowCtx.beginPath();
+      plowCtx.arc(cx + ux * along + pxv * off, cy + uy * along + pyv * off, 2 + Math.random() * 4, 0, 7);
+      plowCtx.fill();
+    }
+  }
+  plowCtx.globalAlpha = 1;
+  plowDirty = true;
+}
 function groundPoint(e) {
   const r = renderer.domElement.getBoundingClientRect();
   const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -195,26 +277,14 @@ function groundPoint(e) {
     THREE.MathUtils.clamp(hit.point.x, -lim, lim), 0,
     THREE.MathUtils.clamp(hit.point.z, -lim, lim));
 }
-function stampPlow(pt, angle) {
-  if (plowStamps > 700) return;
-  const m = new THREE.Mesh(plowGeo, plowMats[plowStamps % 3]);
-  m.position.set(pt.x, .015, pt.z);
-  m.scale.set(.34, 1, .55);
-  m.rotation.y = angle;
-  m.receiveShadow = true;
-  m.name = 'PlowTrail';
-  scene.add(m);
-  plowStamps++;
-}
-function stampAlong(e) {
+function plowAlong(e) {
   const pt = groundPoint(e);
   if (!pt) return;
   if (lastPlow) {
-    const dx = pt.x - lastPlow.x, dz = pt.z - lastPlow.z;
-    if (Math.hypot(dx, dz) < .18) return;
-    stampPlow(pt, Math.atan2(dx, dz));
+    if (Math.hypot(pt.x - lastPlow.x, pt.z - lastPlow.z) < .04) return;
+    drawPlowSegment(lastPlow, pt); // iki nokta arasi bosluksuz cizilir
   } else {
-    stampPlow(pt, 0);
+    drawPlowSegment(pt, pt);
   }
   lastPlow = pt.clone();
 }
@@ -223,8 +293,12 @@ plowBtn.onclick = () => {
   plowBtn.textContent = plowMode ? '🚜 Pulluk: Açık' : '🚜 Pulluk: Kapalı';
   plowBtn.classList.toggle('on', plowMode);
   document.body.style.cursor = plowMode ? 'crosshair' : '';
-  hintEl.textContent = plowMode ? 'Pulluk açık: çimeni sürükleyerek sür 🚜' : HINT_OFF;
+  hintEl.textContent = plowMode ? 'Pulluk açık: fareyi sürükle, çimen sürülmüş toprağa dönüşsün 🚜' : HINT_OFF;
   if (!plowMode) { plowing = false; lastPlow = null; }
+};
+clearBtn.onclick = () => {
+  plowCtx.clearRect(0, 0, PLOW_PX, PLOW_PX);
+  plowDirty = true;
 };
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
@@ -237,12 +311,12 @@ function updateCamera() {
 updateCamera();
 let dragging = false, lastX = 0, lastY = 0;
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (plowMode) { plowing = true; lastPlow = null; stampAlong(e); }
+  if (plowMode) { plowing = true; lastPlow = null; plowAlong(e); }
   else { dragging = true; lastX = e.clientX; lastY = e.clientY; }
 });
 addEventListener('pointerup', () => { dragging = false; plowing = false; lastPlow = null; });
 addEventListener('pointermove', e => {
-  if (plowing) { stampAlong(e); return; }
+  if (plowing) { plowAlong(e); return; }
   if (!dragging) return;
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   lastX = e.clientX; lastY = e.clientY;
@@ -261,7 +335,10 @@ addEventListener('wheel', e => {
   resize();
 }, { passive: true });
 
-renderer.setAnimationLoop(() => renderer.render(scene, camera));
+renderer.setAnimationLoop(() => {
+  if (plowDirty) { plowTex.needsUpdate = true; plowDirty = false; }
+  renderer.render(scene, camera);
+});
 </script>
 </body>
 </html>
