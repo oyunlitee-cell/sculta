@@ -38,7 +38,7 @@ import * as THREE from 'three';
    4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin, sol kenar boyunca çift şeritli yol (7 m), yolun solunda (arsa dışı) ince uzun çimenli yol (3 m).
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin, sol kenar boyunca çift şeritli yol (7 m), yolun solunda (arsa dışı) uzun çimenli alan (12 m).
    ================================================================ */
 const AREA = 4000;                   // m²
 const SIDE = Math.sqrt(AREA);        // ≈63,25 m
@@ -150,11 +150,12 @@ road.name = 'Road';
 road.renderOrder = 1;
 scene.add(road);
 
-/* ---------- CIMLI YOL: yolun solunda ince uzun cimenli ciftlik yolu ----------
+/* ---------- CIMLI ALAN: yolun solunda uzun cimenli serit (arsa disi) ----------
    Yolun sag tarafi bizim arsa; sol tarafi arsaya dahil degil. Orada duz cim
-   uzantisi YOKTUR (kaldirildi); onun yerine cimen ustunde iki toprak izi olan
-   ince uzun bir cimenli yol gecer. Serit arsanın disindadir, surulemez/ekilmez. */
-const TRACK_W = 3;                       // ince cimenli yol eni (m)
+   uzantisi YOKTUR (kaldirildi); onun yerine uzun bir cimenli alan/yol gecer
+   (tekerlek izi dokusu kayitli/tekerlek-izi altinda durur). Serit arsanın
+   disindadir, surulemez/ekilmez. */
+const TRACK_W = 12;                      // cimenli alan eni (m): oncekinin (3 m) 4 kati
 const trackTex = makeGrassTexture();
 trackTex.repeat.set(TRACK_W / 2.635, SIDE / 2.635); // doku yogunlugu zeminle ayni (karo ~2,64 m)
 const trackGround = new THREE.Mesh(new THREE.BoxGeometry(TRACK_W, .2, SIDE), new THREE.MeshStandardMaterial({ map: trackTex, roughness: .95 }));
