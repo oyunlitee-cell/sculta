@@ -38,7 +38,7 @@ import * as THREE from 'three';
    4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin. (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm: kare, eksene hizalı (güney kenarı = taban, ekran tabanına değiyor); yükseklik açısı oyundaki eski açı (~37°).
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin. (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm: izometrik (oyundaki eski bakış açısı); alt köşe ekran tabanına değiyor.
    ================================================================ */
 const AREA = 4000;                   // m²
 const SIDE = Math.sqrt(AREA);        // ≈63,25 m
@@ -51,7 +51,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
 const _aspect0 = innerWidth / innerHeight;
-let zoom = Math.max(SIDE * .306, SIDE * .51 / _aspect0); // kare görünüm: güney kenarı (taban) ekran tabanına değsin
+let zoom = Math.max(SIDE * .428, SIDE * .721 / _aspect0); // izometrik görünüm: köşeler ekrana değsin (alt köşe tabana otursun)
 function resize() {
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
@@ -522,16 +522,17 @@ clearBtn.onclick = () => {
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
-{ // taban kenari (guney kenari) ekranin tabanina degsin: ilk acilista gorunumu asagi kaydir
-  const GAP = zoom - SIDE * .3; // taban kenari ile ekran tabani arasi (dunya birimi)
+{ // alt kose ekranin tabanina degsin: ilk acilista gorunumu asagi kaydir
+  const GAP = zoom - SIDE * .4193; // alt kose ile ekran tabani arasi (dunya birimi)
   if (GAP > 0) {
-    const d = Math.min(GAP / .6, 40); // kaydirma mesafesi (kuzeye, dunya -z)
-    camTarget.z -= d;
+    const d = Math.min(GAP / .593, 34); // kaydirma mesafesi
+    camTarget.x -= d * Math.SQRT1_2;
+    camTarget.z -= d * Math.SQRT1_2;
   }
 }
 const world = new THREE.Vector3();
 function updateCamera() {
-  camera.position.copy(camTarget).add(world.set(0, 75, 100)); // taban kenari ekrana paralel: eksene hizali, oyundaki eski yukseklik acisi (~37 derece)
+  camera.position.copy(camTarget).add(world.set(24, 25, 24).multiplyScalar(3.2)); // izometrik bakis acisi (oyundaki eski aci)
   camera.lookAt(camTarget);
 }
 updateCamera();
