@@ -38,7 +38,7 @@ import * as THREE from 'three';
    4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin, sol kenar boyunca çift şeritli yol (7 m), yolun solunda (arsa dışı) uzun çimenli alan (12 m).
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin, sol kenar boyunca çift şeritli yol (7 m), yolun solunda (arsa dışı) uzun çimenli alan (12 m). Köşeler çevre arazisiyle dolar (mavi boşluk yok).
    ================================================================ */
 const AREA = 4000;                   // m²
 const SIDE = Math.sqrt(AREA);        // ≈63,25 m
@@ -50,7 +50,8 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
-let zoom = Math.round(14 * SIDE / Math.sqrt(250)); // alanla orantili: ilk acilista haritanin tamami gorunur
+const _aspect0 = innerWidth / innerHeight;
+let zoom = Math.max(SIDE * .48, SIDE * .774 / _aspect0); // arsanın elmas köşeleri ekrana tam sığsın (telefonda yatayda da)
 function resize() {
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
@@ -163,6 +164,21 @@ trackGround.position.set(-SIDE / 2 - TRACK_W / 2, -.1, 0);
 trackGround.receiveShadow = true;
 trackGround.name = 'GrassTrack';
 scene.add(trackGround);
+
+/* ---------- CEVRE ARAZISI: koselerdeki mavi bosluk yerine dis arazi ----------
+   Genis ekranda / telefonda yatayda elmasin disindaki koseler bundan once mavi
+   bosluktu. Arsa (yol+tarla+cimenli alan) bunun ustunde durur; koseler arsaya
+   dahil olmayan dis cimen olarak gorunur, arsa siniri (kutu kenari) bellidir. */
+const SURROUND = 800;                    // m (her yon)
+const surroundTex = makeGrassTexture();
+surroundTex.repeat.set(Math.round(SURROUND / 2.635), Math.round(SURROUND / 2.635)); // doku yogunlugu ayni (karo ~2,64 m)
+const surroundGeo = new THREE.PlaneGeometry(SURROUND, SURROUND);
+surroundGeo.rotateX(-Math.PI / 2);
+const surround = new THREE.Mesh(surroundGeo, new THREE.MeshStandardMaterial({ map: surroundTex, color: 0xd8e2cc, roughness: 1 }));
+surround.position.y = -.05;
+surround.receiveShadow = true;
+surround.name = 'SurroundGround';
+scene.add(surround);
 /* Tekerlek izi dokusu sahneden kaldirildi (cimenin uzerindeki tortu bebegenilmisti);
    doku kayitli/tekerlek-izi/ altinda saklaniyor, istenince geri konur. */
 
