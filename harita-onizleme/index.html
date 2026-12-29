@@ -94,6 +94,13 @@ scene.add(ground);
 
 /* ---------- BİÇİLMİŞ TOPRAK: zeminin 50 m²'si (10 m x 5 m dikdörtgen) ---------- */
 const SOIL_W = 10, SOIL_D = 5; // 10 x 5 = 50 m²
+// Çimen-toprak arası hafif geçiş şeridi (toprağın etrafında ince hale)
+const transMat = new THREE.MeshStandardMaterial({ color: 0x7d8f36, roughness: 1 });
+const trans = new THREE.Mesh(new THREE.BoxGeometry(SOIL_W + .7, .04, SOIL_D + .7), transMat);
+trans.position.set(0, -.018, 0); // üstü y=+0.002: çimenle toprak arasında ara ton
+trans.receiveShadow = true;
+trans.name = 'SoilTransition';
+scene.add(trans);
 const soilMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 1 });
 const soil = new THREE.Mesh(new THREE.BoxGeometry(SOIL_W, .12, SOIL_D), soilMat);
 soil.position.set(0, -.055, 0); // üstü y=+0.005: çimenle neredeyse aynı seviye (sonradan eklenmiş gibi durmasın)
@@ -109,8 +116,7 @@ const clumpMats = [0x85592c, 0x916231, 0x7a4e24, 0x9c6a36].map(c => // baz topra
 const clumpGeo = new THREE.DodecahedronGeometry(1, 0);
 for (let i = 0; i < 170; i++) {
   const m = new THREE.Mesh(clumpGeo, clumpMats[i % 4]);
-  const big = i % 17 === 0; // arada birkaç büyük parça
-  const sc = big ? .16 + srnd() * .14 : .045 + srnd() * .11;
+  const sc = .04 + srnd() * .08; // hepsi küçük parça (büyük parça yok)
   const sy = sc * (.22 + srnd() * .2); // basik: sadece tepesi gorunsun
   m.position.set(-4.85 + srnd() * 9.7, .005 + sy * .15, -2.35 + srnd() * 4.7); // derine gomulu
   m.scale.set(sc * (.8 + srnd() * .5), sy, sc * (.8 + srnd() * .5));
