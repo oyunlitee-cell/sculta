@@ -23,7 +23,7 @@ import * as THREE from 'three';
    250 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 250 m²  (kenar = sqrt(250) ≈ 15,81 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin + 50 m² biçilmiş toprak (sırtlı/parçalı).
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin + 50 m² biçilmiş toprak (dağınık parçalı).
    ================================================================ */
 const AREA = 250;                    // m²
 const SIDE = Math.sqrt(AREA);        // ≈15,81 m
@@ -101,30 +101,20 @@ soil.receiveShadow = true;
 soil.name = 'PlowedSoil50';
 scene.add(soil);
 
-/* ---------- TOPRAK DETAYI: kabarık sürüm sırtları + toprak parçaları ---------- */
+/* ---------- TOPRAK DETAYI: uzun şerit yok, dağınık toprak parçaları ---------- */
 let sseed = 7;
 const srnd = () => { sseed = (sseed * 16807) % 2147483647; return sseed / 2147483647; };
-const ridgeMats = [0x7d4f26, 0x96683a].map(c =>
-  new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
-const ridgeGeo = new THREE.CylinderGeometry(.18, .18, SOIL_W - .2, 10);
-ridgeGeo.rotateZ(Math.PI / 2); // eksen X yonunde
-for (let i = 0; i < 9; i++) {
-  const r = new THREE.Mesh(ridgeGeo, ridgeMats[i % 2]);
-  r.position.set(0, .08, -2.2 + i * .55);
-  r.scale.y = .5; // basik sirt
-  r.receiveShadow = true;
-  r.name = 'FurrowRidge';
-  scene.add(r);
-}
-const clumpMats = [0x7d4f26, 0x96683a, 0x6e4525].map(c =>
+const clumpMats = [0x7d4f26, 0x96683a, 0x6e4525, 0xa8743e].map(c =>
   new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
 const clumpGeo = new THREE.DodecahedronGeometry(1, 0);
-for (let i = 0; i < 46; i++) {
-  const m = new THREE.Mesh(clumpGeo, clumpMats[i % 3]);
-  const sc = .06 + srnd() * .1;
-  m.position.set(-4.8 + srnd() * 9.6, .05, -2.3 + srnd() * 4.6);
-  m.scale.set(sc, sc * .5, sc);
-  m.rotation.y = srnd() * Math.PI;
+for (let i = 0; i < 170; i++) {
+  const m = new THREE.Mesh(clumpGeo, clumpMats[i % 4]);
+  const big = i % 17 === 0; // arada birkaç büyük parça
+  const sc = big ? .16 + srnd() * .14 : .045 + srnd() * .11;
+  const sy = sc * (.35 + srnd() * .3);
+  m.position.set(-4.85 + srnd() * 9.7, .02 + sy * .45, -2.35 + srnd() * 4.7);
+  m.scale.set(sc * (.8 + srnd() * .5), sy, sc * (.8 + srnd() * .5));
+  m.rotation.set(srnd() * .6 - .3, srnd() * Math.PI * 2, srnd() * .6 - .3);
   m.receiveShadow = true;
   m.name = 'SoilClump';
   scene.add(m);
