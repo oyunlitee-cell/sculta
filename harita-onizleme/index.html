@@ -96,7 +96,7 @@ scene.add(ground);
 const SOIL_W = 10, SOIL_D = 5; // 10 x 5 = 50 m²
 const soilMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 1 });
 const soil = new THREE.Mesh(new THREE.BoxGeometry(SOIL_W, .12, SOIL_D), soilMat);
-soil.position.set(0, -.04, 0); // üstü y=+0.02: yeşilin hemen üstünde
+soil.position.set(0, -.055, 0); // üstü y=+0.005: çimenle neredeyse aynı seviye (sonradan eklenmiş gibi durmasın)
 soil.receiveShadow = true;
 soil.name = 'PlowedSoil50';
 scene.add(soil);
@@ -104,15 +104,15 @@ scene.add(soil);
 /* ---------- TOPRAK DETAYI: uzun şerit yok, dağınık toprak parçaları ---------- */
 let sseed = 7;
 const srnd = () => { sseed = (sseed * 16807) % 2147483647; return sseed / 2147483647; };
-const clumpMats = [0x7d4f26, 0x96683a, 0x6e4525, 0xa8743e].map(c =>
+const clumpMats = [0x85592c, 0x916231, 0x7a4e24, 0x9c6a36].map(c => // baz toprak rengine yakin tonlar
   new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
 const clumpGeo = new THREE.DodecahedronGeometry(1, 0);
 for (let i = 0; i < 170; i++) {
   const m = new THREE.Mesh(clumpGeo, clumpMats[i % 4]);
   const big = i % 17 === 0; // arada birkaç büyük parça
   const sc = big ? .16 + srnd() * .14 : .045 + srnd() * .11;
-  const sy = sc * (.35 + srnd() * .3);
-  m.position.set(-4.85 + srnd() * 9.7, .02 + sy * .45, -2.35 + srnd() * 4.7);
+  const sy = sc * (.22 + srnd() * .2); // basik: sadece tepesi gorunsun
+  m.position.set(-4.85 + srnd() * 9.7, .005 + sy * .15, -2.35 + srnd() * 4.7); // derine gomulu
   m.scale.set(sc * (.8 + srnd() * .5), sy, sc * (.8 + srnd() * .5));
   m.rotation.set(srnd() * .6 - .3, srnd() * Math.PI * 2, srnd() * .6 - .3);
   m.receiveShadow = true;
