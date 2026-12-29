@@ -38,7 +38,7 @@ import * as THREE from 'three';
    4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin, sol kenar boyunca çift şeritli yol (7 m), yolun solunda (arsa dışı) uzun çimenli alan (12 m). Köşeler çevre arazisiyle dolar (mavi boşluk yok). Görünüm kare (tepeden hafif eğik, elmas değil); yol güzergâhı sonra baştan yapılacak.
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin. (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm kare (tepeden hafif eğik, elmas değil).
    ================================================================ */
 const AREA = 4000;                   // m²
 const SIDE = Math.sqrt(AREA);        // ≈63,25 m
@@ -51,7 +51,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
 const _aspect0 = innerWidth / innerHeight;
-let zoom = Math.max(SIDE * .535, SIDE * .731 / _aspect0); // kare görünüm: arsa + sol çimenli alan ekrana sığsın (telefon dikeyde de)
+let zoom = Math.max(SIDE * .535, SIDE * .54 / _aspect0); // kare görünüm: arsa ekrana tam sığsın (telefon dikeyde de)
 function resize() {
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
@@ -109,78 +109,12 @@ ground.receiveShadow = true;
 ground.name = 'Ground4000';
 scene.add(ground);
 
-/* ---------- YOL: sol kenar boyunca cift seritli asfalt (2 x 3,5 m) ----------
-   Cizimde isaretlenen kenar (ekranin sol-ustu = dunya x=-kenari). Yolun ustu
-   surulmez, parca sacilmaz, bugday ekilmez (asagidaki korumalara bak). */
-const ROAD_W = 7;                          // cift serit: 2 x 3,5 m
-const roadRightX = -SIDE / 2 + ROAD_W;     // yolun sag (tarla tarafi) kenari
-function onRoad(x) { return x < roadRightX; }
-function makeRoadTexture() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 1024;
-  const g = c.getContext('2d');
-  g.fillStyle = '#4b4e54'; g.fillRect(0, 0, 256, 1024); // asfalt taban
-  for (let i = 0; i < 2600; i++) { // asfalt benekleri
-    const v = 62 + Math.random() * 38;
-    g.fillStyle = 'rgb(' + (v | 0) + ',' + ((v + 3) | 0) + ',' + ((v + 8) | 0) + ')';
-    g.globalAlpha = .5;
-    g.fillRect(Math.random() * 256, Math.random() * 1024, 1 + Math.random() * 3, 1 + Math.random() * 3);
-  }
-  g.globalAlpha = 1;
-  g.fillStyle = '#77796e'; g.fillRect(0, 0, 12, 1024); g.fillRect(244, 0, 12, 1024); // gri banketler
-  g.globalAlpha = .16; g.fillStyle = '#33363b'; // tekerlek izleri (iki serit boyunca)
-  [44, 82, 172, 210].forEach(x0 => g.fillRect(x0, 0, 12, 1024));
-  g.globalAlpha = 1;
-  g.fillStyle = '#e8e8e8'; // kenar cizgileri (surekli beyaz)
-  g.fillRect(14, 0, 5, 1024); g.fillRect(237, 0, 5, 1024);
-  g.fillStyle = '#f2c230'; // orta kesikli sari cizgi: karo boyu SIDE/5 m, cizgi 3 m
-  const mPx = 1024 / (SIDE / 5);
-  g.fillRect(125, 0, 6, 3 * mPx);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(1, 5); // 5 karo: kesikli cizgi deseni kenarlarda kesilmez
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-const roadGeo = new THREE.PlaneGeometry(ROAD_W, SIDE);
-roadGeo.rotateX(-Math.PI / 2);
-const road = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: makeRoadTexture(), roughness: .96 }));
-road.position.set(-SIDE / 2 + ROAD_W / 2, .006, 0);
-road.receiveShadow = true;
-road.name = 'Road';
-road.renderOrder = 1;
-scene.add(road);
+/* Yol, sol cimenli alan ve cevre arazisi komple kaldirildi (sonradan eklendiler);
+   geriye 4.000 m2 kare arsa + pulluk/ekim/bicim sistemleri kaldi. Yol guzergahi sonra bastan yapilacak. */
 
-/* ---------- CIMLI ALAN: yolun solunda uzun cimenli serit (arsa disi) ----------
-   Yolun sag tarafi bizim arsa; sol tarafi arsaya dahil degil. Orada duz cim
-   uzantisi YOKTUR (kaldirildi); onun yerine uzun bir cimenli alan/yol gecer
-   (tekerlek izi dokusu kayitli/tekerlek-izi altinda durur). Serit arsanın
-   disindadir, surulemez/ekilmez. */
-const TRACK_W = 12;                      // cimenli alan eni (m): oncekinin (3 m) 4 kati
-const trackTex = makeGrassTexture();
-trackTex.repeat.set(TRACK_W / 2.635, SIDE / 2.635); // doku yogunlugu zeminle ayni (karo ~2,64 m)
-const trackGround = new THREE.Mesh(new THREE.BoxGeometry(TRACK_W, .2, SIDE), new THREE.MeshStandardMaterial({ map: trackTex, roughness: .95 }));
-trackGround.position.set(-SIDE / 2 - TRACK_W / 2, -.1, 0);
-trackGround.receiveShadow = true;
-trackGround.name = 'GrassTrack';
-scene.add(trackGround);
 
-/* ---------- CEVRE ARAZISI: koselerdeki mavi bosluk yerine dis arazi ----------
-   Genis ekranda / telefonda yatayda elmasin disindaki koseler bundan once mavi
-   bosluktu. Arsa (yol+tarla+cimenli alan) bunun ustunde durur; koseler arsaya
-   dahil olmayan dis cimen olarak gorunur, arsa siniri (kutu kenari) bellidir. */
-const SURROUND = 800;                    // m (her yon)
-const surroundTex = makeGrassTexture();
-surroundTex.repeat.set(Math.round(SURROUND / 2.635), Math.round(SURROUND / 2.635)); // doku yogunlugu ayni (karo ~2,64 m)
-const surroundGeo = new THREE.PlaneGeometry(SURROUND, SURROUND);
-surroundGeo.rotateX(-Math.PI / 2);
-const surround = new THREE.Mesh(surroundGeo, new THREE.MeshStandardMaterial({ map: surroundTex, color: 0xd8e2cc, roughness: 1 }));
-surround.position.y = -.05;
-surround.receiveShadow = true;
-surround.name = 'SurroundGround';
-scene.add(surround);
-/* Tekerlek izi dokusu sahneden kaldirildi (cimenin uzerindeki tortu bebegenilmisti);
-   doku kayitli/tekerlek-izi/ altinda saklaniyor, istenince geri konur. */
+
+/* Tekerlek izi dokusu kayitli/tekerlek-izi/ altinda saklaniyor (sahnede yok). */
 
 /* ---------- PULLUK MODU: butonla acilir, fare gercekten surer ----------
    Eski hal: zemine duz oval lekeler basiyordu (benek benek duruyordu).
@@ -256,7 +190,6 @@ function spawnPlowClumps(aPt, bPt, ux, uy) {
       const along = (Math.random() * 2 - 1) * .09;
       const x = cx + ux * along + (-uy) * off, z = cz + uy * along + ux * off;
       if (Math.abs(x) > SIDE / 2 - .03 || Math.abs(z) > SIDE / 2 - .03) continue; // tarla disi: parca dogmaz
-      if (onRoad(x)) continue; // yolun ustune parca sacilmaz
       const sc = .04 + Math.random() * .08;              // merkezdeki gibi: hepsi kucuk
       const sy = sc * (.22 + Math.random() * .2);        // merkezdeki gibi: basik, gommulu hissi
       clumpTmpPos.set(x, .014 + sy * .15, z);
@@ -324,7 +257,6 @@ function drawPlowSegment(aPt, bPt) {
       for (let a = 0; a < across; a++) {
         const off = -(effWm / 2) + (a / (across - 1)) * effWm;
         const mxp = wx + (-uy) * off, mzp = wz + ux * off; // dik yon: (-uy, ux)
-        if (onRoad(mxp)) continue; // yolun ustu surulmus sayilmaz (ekim de yok)
         const cellKey = Math.floor(mxp / .25) + ',' + Math.floor(mzp / .25);
         plowedCells.add(cellKey);
         const pl = plantsByCell.get(cellKey);
@@ -341,15 +273,9 @@ function drawPlowSegment(aPt, bPt) {
   }
   const steps = Math.max(1, Math.ceil(distPx / PX_PER_M / .1));
   const stepR = .09 * PX_PER_M; // adım boyu yarıçapı (m)
-  const roadRightPx = (.5 + roadRightX / SIDE) * PLOW_PX; // yolun sag kenari (tuval px)
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const cx = A.x + dx * t, cy = A.y + dy * t;
-    if (aPt.x + (bPt.x - aPt.x) * t < roadRightX) continue; // yolun ustu surulmez
-    plowCtx.save(); // boyamayi yol kenarindan kirp: serit yola tasmaz
-    plowCtx.beginPath();
-    plowCtx.rect(roadRightPx, 0, PLOW_PX, PLOW_PX);
-    plowCtx.clip();
     // 1) toprak taban: hafif titrek genislikte üst üste elipsler (devamli serit)
     plowCtx.save();
     plowCtx.translate(cx, cy);
@@ -384,7 +310,6 @@ function drawPlowSegment(aPt, bPt) {
       plowCtx.arc(cx + ux * along + pxv * off, cy + uy * along + pyv * off, 2 + Math.random() * 4, 0, 7);
       plowCtx.fill();
     }
-    plowCtx.restore(); // yol kirpmasi bitti
   }
   spawnPlowClumps(aPt, bPt, ux, uy); // surulen yere ayni toprak parcaliklari serpilir
   strokeDist += segLenM;
@@ -426,7 +351,6 @@ function growthF(age) { // V5 ile birebir ayni formul: 15 sn yari boy, 30 sn tam
 function plantAt(x, z) {
   if (plants.length >= MAX_WHEAT) return;
   if (Math.abs(x) > SIDE / 2 - .05 || Math.abs(z) > SIDE / 2 - .05) return; // tarla disi ekim yok
-  if (onRoad(x)) return; // yola ekim yok
   if (!plowedCells.has(Math.floor(x / .25) + ',' + Math.floor(z / .25))) return; // yalniz surulmus toprak
   const key = Math.floor(x / .22) + ',' + Math.floor(z / .22);
   if (plantedCells.has(key)) return;
