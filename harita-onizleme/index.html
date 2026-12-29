@@ -113,7 +113,7 @@ const soilMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 1 }
 const soil = new THREE.Mesh(new THREE.BoxGeometry(SOIL_W, .12, SOIL_D), soilMat);
 soil.position.set(0, -.055, 0); // üstü y=+0.005: çimenle neredeyse aynı seviye (sonradan eklenmiş gibi durmasın)
 soil.receiveShadow = true;
-soil.name = 'PlowedSoil50';
+soil.name = 'Düzleşmiş Toprak'; // kayitli parca: kayitli/duzlesmis-toprak/
 scene.add(soil);
 
 /* ---------- TOPRAK DETAYI: uzun şerit yok, dağınık toprak parçaları ---------- */
