@@ -38,7 +38,7 @@ import * as THREE from 'three';
    4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin; altında TAM KARE taban (baklava dış sınır yok; izometrik alan tabanın içinde, tabanın tamamı oynanabilir). (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm: izometrik (oyundaki eski bakış açısı); taban kenarı ekran tabanında.
+   - Görsel öğeler: tek renk düz yeşil çimen, kare formda, tam 4.000 m² (ekstra taban/çerçeve yok). (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm: izometrik (oyundaki eski bakış açısı); alt köşe ekran tabanında.
    ================================================================ */
 const AREA = 4000;                   // m²
 const SIDE = Math.sqrt(AREA);        // ≈63,25 m
@@ -51,7 +51,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
 const _aspect0 = innerWidth / innerHeight;
-let zoom = Math.max(SIDE * .498, SIDE * .838 / _aspect0); // izometrik: kare taban ekrana degsin (alt kenar tabanda)
+let zoom = Math.max(SIDE * .428, SIDE * .721 / _aspect0); // izometrik: koseler ekrana degsin (alt kose tabanda)
 let userInteracted = false, fitReady = false, __fitting = false; // kullanici zoom/pan yapana kadar her boyut degisiminde fit yenilenir
 function resize() {
   if (fitReady && !userInteracted && !__fitting) { fitView(); return; }
@@ -104,27 +104,14 @@ function makeGrassTexture() {
   return t;
 }
 /* ---------- ZEMİN: sıfırdan tek yeşil kutu (üstü y=0, alanı tam 250 m²) ---------- */
-const groundMat = new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: .95 });
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x63c53e, roughness: .95 }); // cimen tek renk (dokusuz duz yesil)
 const ground = new THREE.Mesh(new THREE.BoxGeometry(SIDE, .2, SIDE), groundMat);
 ground.position.set(0, -.1, 0);
 ground.receiveShadow = true;
 ground.name = 'Ground4000';
 scene.add(ground);
 
-/* ---------- TAM KARE TABAN: baklava dış sınır kalktı ----------
-   İzometrik alan (elmas) bu kare tabanın içinde durur; kamera açısı, alan
-   geometrisi ve karo düzeni aynen korunur. Dört kenar eşit (104 m), tabanın
-   tamamı oynanabilir alandır. Taban üstü y=-0,04 (alanın altında). */
-const BASE_SIDE = 104;                    // kare taban kenarı (m, dört kenar eşit)
-const baseTex = makeGrassTexture();
-baseTex.repeat.set(BASE_SIDE / 2.635, BASE_SIDE / 2.635); // doku yoğunluğu alanla aynı
-const baseGeo = new THREE.BoxGeometry(BASE_SIDE, .4, BASE_SIDE);
-baseGeo.rotateY(Math.PI / 4); // izometrik bakışta ekranla hizalı dikdörtgen olur
-const baseMesh = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ map: baseTex, color: 0xcbb691, roughness: 1 }));
-baseMesh.position.y = -.24; // üst yüzey y=-0,04
-baseMesh.receiveShadow = true;
-baseMesh.name = 'RectBase';
-scene.add(baseMesh);
+/* Ekstra taban/çerçeve yok: oyun alanı tek başına kare çimendir (4.000 m²). */
 
 /* Yol, sol cimenli alan ve cevre arazisi komple kaldirildi (sonradan eklendiler);
    geriye 4.000 m2 kare arsa + pulluk/ekim/bicim sistemleri kaldi. Yol guzergahi sonra bastan yapilacak. */
@@ -154,16 +141,15 @@ const raycaster = new THREE.Raycaster();
 const PLOW_W = 1.05;                 // pulluk genisligi (m, x1'de)
 let plowScale = 1;                 // buyutme carpani: x1 x2 x3 x4 x5
 const PLOW_PX = 4096;                // tuval cozunurlugu (4.000 m2'de de ~65 px/m, cizim kalitesi ayni)
-const PX_PER_M = PLOW_PX / BASE_SIDE;    // tuval tum kare tabani kapsar (104 m)
+const PX_PER_M = PLOW_PX / SIDE;
 const plowCanvas = document.createElement('canvas');
 plowCanvas.width = plowCanvas.height = PLOW_PX;
 const plowCtx = plowCanvas.getContext('2d');
 const plowTex = new THREE.CanvasTexture(plowCanvas);
 plowTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 plowTex.colorSpace = THREE.SRGBColorSpace;
-const plowPlaneGeo = new THREE.PlaneGeometry(BASE_SIDE, BASE_SIDE);
+const plowPlaneGeo = new THREE.PlaneGeometry(SIDE, SIDE);
 plowPlaneGeo.rotateX(-Math.PI / 2);
-plowPlaneGeo.rotateY(Math.PI / 4); // tabanla ayni hizada: boya tabanin tamamini kapsar
 const plowPlane = new THREE.Mesh(plowPlaneGeo, new THREE.MeshStandardMaterial({
   map: plowTex, transparent: true, depthWrite: false, roughness: 1
 }));
@@ -192,7 +178,6 @@ const clumpTmpQuat = new THREE.Quaternion(), clumpTmpScale = new THREE.Vector3()
 const clumpTmpEuler = new THREE.Euler(), clumpTmpColor = new THREE.Color();
 function spawnPlowClumps(aPt, bPt, ux, uy) {
   if (clumpCount >= MAX_CLUMPS) return;
-  const wdx = (ux + uy) * Math.SQRT1_2, wdz = (uy - ux) * Math.SQRT1_2; // tuval yonu -> dunya yonu (taban yerel eksenleri)
   const distM = Math.hypot(bPt.x - aPt.x, bPt.z - aPt.z);
   const steps = Math.max(1, Math.ceil(distM / .18));
   const effW = PLOW_W * plowScale;
@@ -207,7 +192,7 @@ function spawnPlowClumps(aPt, bPt, ux, uy) {
       if (clumpCount >= MAX_CLUMPS) return;
       const off = (Math.random() * 2 - 1) * (effW / 2);
       const along = (Math.random() * 2 - 1) * .09;
-      const x = cx + wdx * along + (-wdz) * off, z = cz + wdz * along + wdx * off;
+      const x = cx + ux * along + (-uy) * off, z = cz + uy * along + ux * off;
       if (!inField(x, z, .03)) continue; // tarla disi: parca dogmaz
       const sc = .04 + Math.random() * .08;              // merkezdeki gibi: hepsi kucuk
       const sy = sc * (.22 + Math.random() * .2);        // merkezdeki gibi: basik, gommulu hissi
@@ -228,18 +213,14 @@ function spawnPlowClumps(aPt, bPt, ux, uy) {
 /* Dunya (x,z) -> tuval pikseli. Gercek PlaneGeometry UV olcumunde tuval ustu
    (py=0) z=-kenara karsilik gelir; o yuzden py'de z AYNI isaretli kullanilir.
    ( onceki ters isaret boyayi farenin ayna goruntusune ceviriyordu ) */
-function toPx(pt) { // dunya (x,z) -> kare taban yerel (lx,lz) -> tuval pikseli (taban 104 m)
-  const lx = (pt.x - pt.z) * Math.SQRT1_2;
-  const lz = (pt.x + pt.z) * Math.SQRT1_2;
+function toPx(pt) {
   return {
-    x: (.5 + lx / BASE_SIDE) * PLOW_PX,
-    y: (.5 + lz / BASE_SIDE) * PLOW_PX
+    x: (.5 + pt.x / SIDE) * PLOW_PX,
+    y: (.5 + pt.z / SIDE) * PLOW_PX
   };
 }
-function inField(x, z, m) { // kare tabanin icinde mi (yerel eksenlerde, kenar payi m)
-  const lx = (x - z) * Math.SQRT1_2, lz = (x + z) * Math.SQRT1_2;
-  const lim = BASE_SIDE / 2 - m;
-  return Math.abs(lx) <= lim && Math.abs(lz) <= lim;
+function inField(x, z, m) { // kare cimenin icinde mi (kenar payi m)
+  return Math.abs(x) <= SIDE / 2 - m && Math.abs(z) <= SIDE / 2 - m;
 }
 const SOIL_FILL = ['#8a5a2e', '#85592c', '#916231', '#7d5228'];
 // surum cizgileri her ~0,24 m'de bir, adet genislikle buyur
@@ -277,13 +258,12 @@ function drawPlowSegment(aPt, bPt) {
     const mSteps = Math.max(1, Math.ceil(lenM / .2));
     const effWm = PLOW_W * plowScale;
     const across = Math.max(2, Math.ceil(effWm / .2) + 1); // hucre 0,25 m; nokta araligi <=0,2 m: bosluk kalmaz
-    const wdx = (ux + uy) * Math.SQRT1_2, wdz = (uy - ux) * Math.SQRT1_2; // tuval yonu -> dunya yonu (taban yerel eksenleri)
     for (let i = 0; i <= mSteps; i++) {
       const t = i / mSteps;
       const wx = aPt.x + (bPt.x - aPt.x) * t, wz = aPt.z + (bPt.z - aPt.z) * t;
       for (let a = 0; a < across; a++) {
         const off = -(effWm / 2) + (a / (across - 1)) * effWm;
-        const mxp = wx + (-wdz) * off, mzp = wz + wdx * off; // dik yon dunyada
+        const mxp = wx + (-uy) * off, mzp = wz + ux * off; // dik yon: (-uy, ux)
         const cellKey = Math.floor(mxp / .25) + ',' + Math.floor(mzp / .25);
         plowedCells.add(cellKey);
         const pl = plantsByCell.get(cellKey);
@@ -495,14 +475,13 @@ function groundPoint(e) {
   const r = renderer.domElement.getBoundingClientRect();
   const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  scene.updateMatrixWorld(true); // raycast oncesi guncel konumlar (taban/alan yukseklikleri dogru olsun)
-  const hits = raycaster.intersectObjects([ground, baseMesh], false);
-  if (!hits.length) return null;
-  const p = hits[0].point;
-  const lim = BASE_SIDE / 2 - .2; // kare tabanin tamaminda tiklanabilir (yerel eksenlerde kisitla)
-  const lx = THREE.MathUtils.clamp((p.x - p.z) * Math.SQRT1_2, -lim, lim);
-  const lz = THREE.MathUtils.clamp((p.x + p.z) * Math.SQRT1_2, -lim, lim);
-  return new THREE.Vector3((lx + lz) * Math.SQRT1_2, 0, (lz - lx) * Math.SQRT1_2);
+  scene.updateMatrixWorld(true); // raycast oncesi guncel konumlar (sapma olmasin)
+  const hit = raycaster.intersectObject(ground, false)[0];
+  if (!hit) return null;
+  const lim = SIDE / 2 - .2;
+  return new THREE.Vector3(
+    THREE.MathUtils.clamp(hit.point.x, -lim, lim), 0,
+    THREE.MathUtils.clamp(hit.point.z, -lim, lim));
 }
 function plowAlong(e) {
   const pt = groundPoint(e);
@@ -551,12 +530,12 @@ clearBtn.onclick = () => {
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
-function fitView() { // arazi ekrana otursun, taban kenari ekran tabaninda
+function fitView() { // arazi ekrana otursun, alt kose ekran tabaninda
   fitReady = true; __fitting = true;
   const a = innerWidth / innerHeight;
-  zoom = Math.max(BASE_SIDE * .3028, BASE_SIDE * .51 / a);
+  zoom = Math.max(SIDE * .428, SIDE * .721 / a);
   camTarget.x = 0; camTarget.z = 0;
-  const GAP = zoom - BASE_SIDE / 2 * .5928; // taban kenari ile ekran tabani arasi (dunya birimi)
+  const GAP = zoom - SIDE * .4193; // alt kose ile ekran tabani arasi (dunya birimi)
   if (GAP > 0) {
     const d = Math.min(GAP / .593, 80); // kaydirma mesafesi
     camTarget.x -= d * Math.SQRT1_2;
@@ -606,8 +585,8 @@ addEventListener('pointermove', e => {
   const wpp = (2 * zoom) / renderer.domElement.clientHeight;
   camTarget.x -= (right.x * dx - fwd.x * dy) * wpp;
   camTarget.z -= (right.z * dx - fwd.z * dy) * wpp;
-  camTarget.x = THREE.MathUtils.clamp(camTarget.x, -78, 78); // hareket siniri kare taban koselerine gore (dunya ucu ~73,5 m)
-  camTarget.z = THREE.MathUtils.clamp(camTarget.z, -78, 78);
+  camTarget.x = THREE.MathUtils.clamp(camTarget.x, -45, 45); // hareket siniri kare cimen koselerine gore (~44,7 m kosegen ucu)
+  camTarget.z = THREE.MathUtils.clamp(camTarget.z, -45, 45);
   updateCamera();
 });
 addEventListener('wheel', e => {
