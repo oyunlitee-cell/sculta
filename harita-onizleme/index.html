@@ -51,8 +51,10 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
 const _aspect0 = innerWidth / innerHeight;
-let zoom = Math.max(SIDE * .302, SIDE * .51 / _aspect0); // izometrik: donen kare ekrana degsin (taban kenari tabanda)
+let zoom = Math.max(SIDE * .299, SIDE * .505 / _aspect0); // izometrik: donen kare ekrana degsin (taban kenari tabanda)
+let userInteracted = false, fitReady = false, __fitting = false; // kullanici zoom/pan yapana kadar her boyut degisiminde fit yenilenir
 function resize() {
+  if (fitReady && !userInteracted && !__fitting) { fitView(); return; }
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
   camera.top = zoom; camera.bottom = -zoom;
@@ -533,14 +535,21 @@ clearBtn.onclick = () => {
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
-{ // taban kenari ekranin tabanina degsin: ilk acilista gorunumu asagi kaydir
+function fitView() { // arazi ekrana otursun, taban kenari ekran tabaninda
+  fitReady = true; __fitting = true;
+  const a = innerWidth / innerHeight;
+  zoom = Math.max(SIDE * .299, SIDE * .505 / a);
+  camTarget.x = 0; camTarget.z = 0;
   const GAP = zoom - SIDE * .2963; // taban kenari ile ekran tabani arasi (dunya birimi)
   if (GAP > 0) {
-    const d = Math.min(GAP / .593, 34); // kaydirma mesafesi
+    const d = Math.min(GAP / .593, 80); // kaydirma mesafesi
     camTarget.x -= d * Math.SQRT1_2;
     camTarget.z -= d * Math.SQRT1_2;
   }
+  resize();
+  __fitting = false;
 }
+fitView();
 const world = new THREE.Vector3();
 function updateCamera() {
   camera.position.copy(camTarget).add(world.set(24, 25, 24).multiplyScalar(3.2)); // izometrik bakis acisi (oyundaki eski aci)
@@ -572,6 +581,7 @@ addEventListener('pointermove', e => {
     return;
   }
   if (!dragging) return;
+  userInteracted = true;
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   lastX = e.clientX; lastY = e.clientY;
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -585,6 +595,7 @@ addEventListener('pointermove', e => {
   updateCamera();
 });
 addEventListener('wheel', e => {
+  userInteracted = true;
   zoom = THREE.MathUtils.clamp(zoom + e.deltaY * .03, 4, 140);
   resize();
 }, { passive: true });
