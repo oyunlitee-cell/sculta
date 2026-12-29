@@ -51,7 +51,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
 const _aspect0 = innerWidth / innerHeight;
-let zoom = Math.max(SIDE * .48, SIDE * .774 / _aspect0); // elmas görünüm: arsanın köşeleri ekrana tam sığsın (telefon dikeyde de)
+let zoom = Math.max(SIDE * .428, SIDE * .721 / _aspect0); // elmas görünüm: köşeler ekrana değsin (alt köşe tabana otursun)
 function resize() {
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
@@ -522,6 +522,14 @@ clearBtn.onclick = () => {
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
+{ // arazinin alt kosesi ekranin tabanina degsin: ilk acilista gorunumu asagi kaydir
+  const GAP = zoom - SIDE * .4193; // alt kose ile ekran tabani arasi (dunya birimi)
+  if (GAP > 0) {
+    const d = Math.min(GAP / .593, 34); // kaydirma mesafesi (eksen basina maks ~24 m)
+    camTarget.x -= d * Math.SQRT1_2;
+    camTarget.z -= d * Math.SQRT1_2;
+  }
+}
 const world = new THREE.Vector3();
 function updateCamera() {
   camera.position.copy(camTarget).add(world.set(24, 25, 24).multiplyScalar(3.2)); // oyundaki eski bakis acisi (izometrik/elmas) geri geldi
