@@ -38,7 +38,7 @@ import * as THREE from 'three';
    4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin. (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm kare (tepeden hafif eğik, elmas değil).
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin. (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm kare (eski yükseklik açısı ~37°, eksene hizalı; elmas değil, dümdüz tepe değil).
    ================================================================ */
 const AREA = 4000;                   // m²
 const SIDE = Math.sqrt(AREA);        // ≈63,25 m
@@ -51,7 +51,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
 const _aspect0 = innerWidth / innerHeight;
-let zoom = Math.max(SIDE * .535, SIDE * .54 / _aspect0); // kare görünüm: arsa ekrana tam sığsın (telefon dikeyde de)
+let zoom = Math.max(SIDE * .34, SIDE * .54 / _aspect0); // kare görünüm (eski açı): arsa ekrana tam sığsın (telefon dikeyde de)
 function resize() {
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
@@ -524,7 +524,7 @@ clearBtn.onclick = () => {
 const camTarget = new THREE.Vector3(0, 0, 0);
 const world = new THREE.Vector3();
 function updateCamera() {
-  camera.position.copy(camTarget).add(world.set(0, 80, 12)); // kare gorunum: tepeden hafif egik, kenarlar ekrana paralel (elmas degil)
+  camera.position.copy(camTarget).add(world.set(0, 75, 100)); // kare gorunum: eksene hizali + oyundaki eski yukseklik acisi (~37 derece; elmas degil, duz tepe degil)
   camera.lookAt(camTarget);
 }
 updateCamera();
