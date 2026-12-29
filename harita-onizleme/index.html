@@ -104,37 +104,39 @@ scene.add(soil);
 /* ---------- TOPRAK DETAYI: uzun şerit yok, dağınık toprak parçaları ---------- */
 let sseed = 7;
 const srnd = () => { sseed = (sseed * 16807) % 2147483647; return sseed / 2147483647; };
-// Çimen-toprak geçişi: traktör geçmiş — dalga dalga çimen toprağa kalmış
+// Çimen-toprak geçişi: traktör KENARLARDAN geçmiş — dalga dalga çimen toprağa kalmış
 const trackGrassMats = [0x63c53e, 0x5ab836, 0x74d84a].map(c =>
   new THREE.MeshStandardMaterial({ color: c, roughness: .95 }));
 const trackSoilMats = [0x8a5a2e, 0x7d4f26].map(c =>
   new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
 const smearGeo = new THREE.CircleGeometry(1, 10);
 smearGeo.rotateX(-Math.PI / 2);
-const TRACK_X = -1.5; // traktörün geçtiği hat (toprağa giriş noktası)
-for (const off of [-.55, .55]) { // iki tekerlek izi
-  for (let i = 0; i < 15; i++) { // çimenden toprağa: girildikçe küçülür
-    const z = 3.4 - i * .34;
-    const into = THREE.MathUtils.clamp((2.5 - z) / 3.8, 0, 1);
-    const fade = 1 - into * .65;
-    const m = new THREE.Mesh(smearGeo, trackGrassMats[i % 3]);
-    m.position.set(TRACK_X + off + Math.sin(z * 3.1) * .18, .009, z);
-    m.scale.set(.06 + .16 * fade, 1, .12 + .3 * fade);
-    m.rotation.y = Math.sin(z * 3.1) * .4;
-    m.receiveShadow = true;
-    m.name = 'TrackGrass';
-    scene.add(m);
-  }
-  for (let i = 0; i < 6; i++) { // toprak izleri de çimene dalga dalga kalmış
-    const z = 2.7 + i * .3;
-    const fade = 1 - i / 6 * .6;
-    const m = new THREE.Mesh(smearGeo, trackSoilMats[i % 2]);
-    m.position.set(TRACK_X + off + Math.sin(z * 3.1) * .18, .007, z);
-    m.scale.set(.18 * fade, 1, .34 * fade);
-    m.rotation.y = Math.sin(z * 3.1) * .4;
-    m.receiveShadow = true;
-    m.name = 'TrackSoil';
-    scene.add(m);
+const edges = [ // [baslangic, bitis, ice dogru normal]
+  { from: [-5, 2.5], to: [5, 2.5], n: [0, -1] },   // guney kenari
+  { from: [5, -2.5], to: [-5, -2.5], n: [0, 1] },  // kuzey kenari
+  { from: [5, 2.5], to: [5, -2.5], n: [-1, 0] },   // dogu kenari
+  { from: [-5, -2.5], to: [-5, 2.5], n: [1, 0] },  // bati kenari
+];
+for (const e of edges) {
+  const len = Math.hypot(e.to[0] - e.from[0], e.to[1] - e.from[1]);
+  const tx = (e.to[0] - e.from[0]) / len, tz = (e.to[1] - e.from[1]) / len;
+  const rotY = Math.atan2(e.n[0], e.n[1]);
+  const steps = Math.floor(len / .55);
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const bx = e.from[0] + (e.to[0] - e.from[0]) * u;
+    const bz = e.from[1] + (e.to[1] - e.from[1]) * u;
+    const along = u * len;
+    const wave = Math.sin(along * 3.1) * .18; // dalga dalga kayma
+    for (const [sIn, grassIn] of [[-.8, false], [-.25, false], [.3, true], [.85, true]]) {
+      const m = new THREE.Mesh(smearGeo, grassIn ? trackGrassMats[i % 3] : trackSoilMats[i % 2]);
+      m.position.set(bx + e.n[0] * sIn + tx * wave, grassIn ? .009 : .007, bz + e.n[1] * sIn + tz * wave);
+      m.scale.set(.2, 1, grassIn ? .5 - sIn * .15 : .4);
+      m.rotation.y = rotY + Math.sin(along * 3.1 + sIn * 2) * .3;
+      m.receiveShadow = true;
+      m.name = grassIn ? 'TrackGrass' : 'TrackSoil';
+      scene.add(m);
+    }
   }
 }
 const clumpMats = [0x85592c, 0x916231, 0x7a4e24, 0x9c6a36].map(c => // baz toprak rengine yakin tonlar
