@@ -223,6 +223,55 @@ plowPlane.name = 'PlowPaint';
 plowPlane.renderOrder = 2;
 scene.add(plowPlane);
 
+/* SÜRÜLEN ALANA TOPRAK PARÇACIKLARI: merkezdeki 50 m² toprağın küçük, basık,
+   gömülü parçacıklarıyla aynı ölçü ve renkler; pulluk her sürdüğünde serpiştirilir. */
+const MAX_CLUMPS = 8000;
+const CLUMP_COLORS = [0x85592c, 0x916231, 0x7a4e24, 0x9c6a36];
+const plowClumpMesh = new THREE.InstancedMesh(
+  new THREE.DodecahedronGeometry(1, 0),
+  new THREE.MeshStandardMaterial({ roughness: 1 }), MAX_CLUMPS);
+plowClumpMesh.name = 'PlowClumps';
+plowClumpMesh.count = 0;
+plowClumpMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+plowClumpMesh.receiveShadow = true;
+scene.add(plowClumpMesh);
+let clumpCount = 0, clumpsDirty = false;
+const clumpTmpMat = new THREE.Matrix4(), clumpTmpPos = new THREE.Vector3();
+const clumpTmpQuat = new THREE.Quaternion(), clumpTmpScale = new THREE.Vector3();
+const clumpTmpEuler = new THREE.Euler(), clumpTmpColor = new THREE.Color();
+function spawnPlowClumps(aPt, bPt, ux, uy) {
+  if (clumpCount >= MAX_CLUMPS) return;
+  const distM = Math.hypot(bPt.x - aPt.x, bPt.z - aPt.z);
+  const steps = Math.max(1, Math.ceil(distM / .18));
+  const effW = PLOW_W * plowScale;
+  const expected = effW * .62; // adim basina beklenen adet (~3,4/m2 yogunluk, merkezdekiyle ayni)
+  const base = Math.floor(expected);
+  for (let i = 0; i < steps; i++) { // uc nokta sonraki segmentin basi: cift sayma yok
+    const t = i / steps;
+    const cx = aPt.x + (bPt.x - aPt.x) * t, cz = aPt.z + (bPt.z - aPt.z) * t;
+    let n = base + (Math.random() < expected - base ? 1 : 0);
+    if (distM < .001) n = 1;
+    for (let k = 0; k < n; k++) {
+      if (clumpCount >= MAX_CLUMPS) return;
+      const off = (Math.random() * 2 - 1) * (effW / 2);
+      const along = (Math.random() * 2 - 1) * .09;
+      const x = cx + ux * along + (-uy) * off, z = cz + uy * along + ux * off;
+      const sc = .04 + Math.random() * .08;              // merkezdeki gibi: hepsi kucuk
+      const sy = sc * (.22 + Math.random() * .2);        // merkezdeki gibi: basik, gommulu hissi
+      clumpTmpPos.set(x, .014 + sy * .15, z);
+      clumpTmpEuler.set(Math.random() * .6 - .3, Math.random() * Math.PI * 2, Math.random() * .6 - .3);
+      clumpTmpQuat.setFromEuler(clumpTmpEuler);
+      clumpTmpScale.set(sc * (.8 + Math.random() * .5), sy, sc * (.8 + Math.random() * .5));
+      clumpTmpMat.compose(clumpTmpPos, clumpTmpQuat, clumpTmpScale);
+      plowClumpMesh.setMatrixAt(clumpCount, clumpTmpMat);
+      plowClumpMesh.setColorAt(clumpCount, clumpTmpColor.setHex(CLUMP_COLORS[clumpCount % 4]));
+      clumpCount++;
+      plowClumpMesh.count = clumpCount;
+      clumpsDirty = true;
+    }
+  }
+}
+
 /* Dunya (x,z) -> tuval pikseli. Gercek PlaneGeometry UV olcumunde tuval ustu
    (py=0) z=-kenara karsilik gelir; o yuzden py'de z AYNI isaretli kullanilir.
    ( onceki ters isaret boyayi farenin ayna goruntusune ceviriyordu ) */
@@ -311,6 +360,7 @@ function drawPlowSegment(aPt, bPt) {
       plowCtx.fill();
     }
   }
+  spawnPlowClumps(aPt, bPt, ux, uy); // surulen yere ayni toprak parcaliklari serpilir
   plowCtx.globalAlpha = 1;
   plowDirty = true;
 }
@@ -500,6 +550,7 @@ clearBtn.onclick = () => {
   plowCtx.clearRect(0, 0, PLOW_PX, PLOW_PX);
   plowDirty = true;
   plowedCells.clear();
+  clumpCount = 0; plowClumpMesh.count = 0; // parcaliklar da temizlenir (merkezdeki 50 m2'dekiler ayri, durur)
 };
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
@@ -554,6 +605,12 @@ addEventListener('wheel', e => {
 
 renderer.setAnimationLoop(() => {
   if (plowDirty) { plowTex.needsUpdate = true; plowDirty = false; }
+  if (clumpsDirty) {
+    plowClumpMesh.count = clumpCount;
+    plowClumpMesh.instanceMatrix.needsUpdate = true;
+    if (plowClumpMesh.instanceColor) plowClumpMesh.instanceColor.needsUpdate = true;
+    clumpsDirty = false;
+  }
   updateWheat();
   renderer.render(scene, camera);
 });
