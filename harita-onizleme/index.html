@@ -38,7 +38,7 @@ import * as THREE from 'three';
    4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin, sol kenar boyunca çift şeritli yol (7 m).
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin, sol kenar boyunca çift şeritli yol (7 m), yolun dışında yol boyunca 50 m² çim uzantısı.
    ================================================================ */
 const AREA = 4000;                   // m²
 const SIDE = Math.sqrt(AREA);        // ≈63,25 m
@@ -149,6 +149,19 @@ road.receiveShadow = true;
 road.name = 'Road';
 road.renderOrder = 1;
 scene.add(road);
+
+/* ---------- CIM UZANTISI: yolun solunda, yol boyunca toplam 50 m2 ----------
+   Yolun dis kenari tarla siniriyla ayni hizada; disa dogru yol boyunca
+   toplam 50 m2'lik cimen seridi (genislik = 50 / SIDE ≈ 0,79 m). Ustu y=0. */
+const EXT_AREA = 50;                     // m² (yol boyunca toplam)
+const EXT_W = EXT_AREA / SIDE;           // ≈0,79 m eninde
+const extTex = makeGrassTexture();
+extTex.repeat.set(EXT_W / 2.635, SIDE / 2.635); // doku yogunlugu zeminle ayni (karo ~2,64 m)
+const extGround = new THREE.Mesh(new THREE.BoxGeometry(EXT_W, .2, SIDE), new THREE.MeshStandardMaterial({ map: extTex, roughness: .95 }));
+extGround.position.set(-SIDE / 2 - EXT_W / 2, -.1, 0);
+extGround.receiveShadow = true;
+extGround.name = 'GrassExtension50';
+scene.add(extGround);
 
 /* ---------- PULLUK MODU: butonla acilir, fare gercekten surer ----------
    Eski hal: zemine duz oval lekeler basiyordu (benek benek duruyordu).
