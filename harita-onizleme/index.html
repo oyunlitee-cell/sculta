@@ -38,7 +38,7 @@ import * as THREE from 'three';
    4.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 4.000 m²  (kenar = sqrt(4000) ≈ 63,25 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin. (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm: izometrik (oyundaki eski bakış açısı); alt köşe ekran tabanında.
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin; altında dikdörtgen taban (baklava dış sınır kaldırıldı, izometrik alan tabanın içinde). (Yol, sol çimenli alan ve çevre arazisi komple kaldırıldı; yol güzergâhı sonra baştan yapılacak.) Görünüm: izometrik (oyundaki eski bakış açısı); taban kenarı ekran tabanında.
    ================================================================ */
 const AREA = 4000;                   // m²
 const SIDE = Math.sqrt(AREA);        // ≈63,25 m
@@ -110,6 +110,21 @@ ground.position.set(0, -.1, 0);
 ground.receiveShadow = true;
 ground.name = 'Ground4000';
 scene.add(ground);
+
+/* ---------- DİKDÖRTGEN TABAN: baklava dış sınır kalktı ----------
+   İzometrik alan (elmas) bu dikdörtgen tabanın içinde durur; kamera açısı,
+   alan geometrisi ve karo düzeni aynen korunur. Taban üstü y=-0,04 (alanın
+   altında), dört kenarı düz ve kesintisiz görünür. */
+const BASE_W = 90.4, BASE_D = 90.8;      // taban ölçüleri (yerel eksenlerde, m)
+const baseTex = makeGrassTexture();
+baseTex.repeat.set(BASE_W / 2.635, BASE_D / 2.635); // doku yoğunluğu alanla aynı
+const baseGeo = new THREE.BoxGeometry(BASE_W, .4, BASE_D);
+baseGeo.rotateY(Math.PI / 4); // izometrik bakışta ekranla hizalı dikdörtgen olur
+const baseMesh = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ map: baseTex, color: 0xcbb691, roughness: 1 }));
+baseMesh.position.y = -.24; // üst yüzey y=-0,04
+baseMesh.receiveShadow = true;
+baseMesh.name = 'RectBase';
+scene.add(baseMesh);
 
 /* Yol, sol cimenli alan ve cevre arazisi komple kaldirildi (sonradan eklendiler);
    geriye 4.000 m2 kare arsa + pulluk/ekim/bicim sistemleri kaldi. Yol guzergahi sonra bastan yapilacak. */
@@ -527,12 +542,12 @@ clearBtn.onclick = () => {
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
-function fitView() { // arazi ekrana otursun, alt kose ekran tabaninda
+function fitView() { // arazi ekrana otursun, taban kenari ekran tabaninda
   fitReady = true; __fitting = true;
   const a = innerWidth / innerHeight;
   zoom = Math.max(SIDE * .428, SIDE * .721 / a);
   camTarget.x = 0; camTarget.z = 0;
-  const GAP = zoom - SIDE * .4193; // alt kose ile ekran tabani arasi (dunya birimi)
+  const GAP = zoom - BASE_D / 2 * .5928; // taban kenari ile ekran tabani arasi (dunya birimi)
   if (GAP > 0) {
     const d = Math.min(GAP / .593, 80); // kaydirma mesafesi
     camTarget.x -= d * Math.SQRT1_2;
