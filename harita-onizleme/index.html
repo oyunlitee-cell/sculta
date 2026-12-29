@@ -155,6 +155,7 @@ const plowClumpMesh = new THREE.InstancedMesh(
   new THREE.MeshStandardMaterial({ roughness: 1 }), MAX_CLUMPS);
 plowClumpMesh.name = 'PlowClumps';
 plowClumpMesh.count = 0;
+plowClumpMesh.frustumCulled = false; // V5 gibi: merkez frustum disina cikinca hepsi pop'lanmasin
 plowClumpMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 plowClumpMesh.receiveShadow = true;
 scene.add(plowClumpMesh);
@@ -310,6 +311,7 @@ const wheatMesh = new THREE.InstancedMesh(stalkGeo,
   new THREE.MeshStandardMaterial({ roughness: .9 }), MAX_WHEAT);
 wheatMesh.name = 'Wheat';
 wheatMesh.count = 0;
+wheatMesh.frustumCulled = false; // V5 gibi: kamera kayinca bugday pop'lanmasin
 wheatMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 wheatMesh.castShadow = true;
 scene.add(wheatMesh);
@@ -317,6 +319,7 @@ const stubbleMesh = new THREE.InstancedMesh(stalkGeo,
   new THREE.MeshStandardMaterial({ roughness: 1 }), MAX_WHEAT); // aniz: ayni govde, boy .13 + bitkinin altin rengi
 stubbleMesh.name = 'Stubble';
 stubbleMesh.count = 0;
+stubbleMesh.frustumCulled = false;
 stubbleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 scene.add(stubbleMesh);
 
