@@ -23,7 +23,7 @@ import * as THREE from 'three';
    250 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 250 m²  (kenar = sqrt(250) ≈ 15,81 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin + 50 m² biçilmiş toprak (dokulu).
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin + 50 m² biçilmiş toprak (sırtlı/parçalı).
    ================================================================ */
 const AREA = 250;                    // m²
 const SIDE = Math.sqrt(AREA);        // ≈15,81 m
@@ -84,27 +84,6 @@ function makeGrassTexture() {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-function makeSoilTexture() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
-  const g = c.getContext('2d');
-  g.fillStyle = '#a9632f'; g.fillRect(0, 0, 1024, 512);
-  for (let i = 0; i < 5000; i++) { // toprak benekleri
-    g.fillStyle = Math.random() < .5 ? '#96602c' : '#b8743c';
-    g.globalAlpha = .5;
-    g.fillRect(Math.random() * 1024, Math.random() * 512, 2 + Math.random() * 3, 2 + Math.random() * 3);
-  }
-  g.globalAlpha = 1;
-  for (let y = 28; y < 512; y += 56) { // surum cizgileri
-    g.fillStyle = 'rgba(90,55,25,.55)'; g.fillRect(0, y, 1024, 9);
-    g.fillStyle = 'rgba(214,160,102,.5)'; g.fillRect(0, y + 9, 1024, 5);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 /* ---------- ZEMİN: sıfırdan tek yeşil kutu (üstü y=0, alanı tam 250 m²) ---------- */
 const groundMat = new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: .95 });
 const ground = new THREE.Mesh(new THREE.BoxGeometry(SIDE, .2, SIDE), groundMat);
@@ -115,12 +94,41 @@ scene.add(ground);
 
 /* ---------- BİÇİLMİŞ TOPRAK: zeminin 50 m²'si (10 m x 5 m dikdörtgen) ---------- */
 const SOIL_W = 10, SOIL_D = 5; // 10 x 5 = 50 m²
-const soilMat = new THREE.MeshStandardMaterial({ map: makeSoilTexture(), roughness: .95 });
+const soilMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 1 });
 const soil = new THREE.Mesh(new THREE.BoxGeometry(SOIL_W, .12, SOIL_D), soilMat);
 soil.position.set(0, -.04, 0); // üstü y=+0.02: yeşilin hemen üstünde
 soil.receiveShadow = true;
 soil.name = 'PlowedSoil50';
 scene.add(soil);
+
+/* ---------- TOPRAK DETAYI: kabarık sürüm sırtları + toprak parçaları ---------- */
+let sseed = 7;
+const srnd = () => { sseed = (sseed * 16807) % 2147483647; return sseed / 2147483647; };
+const ridgeMats = [0x7d4f26, 0x96683a].map(c =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+const ridgeGeo = new THREE.CylinderGeometry(.18, .18, SOIL_W - .2, 10);
+ridgeGeo.rotateZ(Math.PI / 2); // eksen X yonunde
+for (let i = 0; i < 9; i++) {
+  const r = new THREE.Mesh(ridgeGeo, ridgeMats[i % 2]);
+  r.position.set(0, .08, -2.2 + i * .55);
+  r.scale.y = .5; // basik sirt
+  r.receiveShadow = true;
+  r.name = 'FurrowRidge';
+  scene.add(r);
+}
+const clumpMats = [0x7d4f26, 0x96683a, 0x6e4525].map(c =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+const clumpGeo = new THREE.DodecahedronGeometry(1, 0);
+for (let i = 0; i < 46; i++) {
+  const m = new THREE.Mesh(clumpGeo, clumpMats[i % 3]);
+  const sc = .06 + srnd() * .1;
+  m.position.set(-4.8 + srnd() * 9.6, .05, -2.3 + srnd() * 4.6);
+  m.scale.set(sc, sc * .5, sc);
+  m.rotation.y = srnd() * Math.PI;
+  m.receiveShadow = true;
+  m.name = 'SoilClump';
+  scene.add(m);
+}
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
