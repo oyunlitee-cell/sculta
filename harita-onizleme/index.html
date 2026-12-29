@@ -23,7 +23,7 @@ import * as THREE from 'three';
    250 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 250 m²  (kenar = sqrt(250) ≈ 15,81 m, kare)
-   - Tek görsel öğe: yeşil düz zemin kutusu. Başka hiçbir şey yok.
+   - Görsel öğeler: yeşil düz zemin + 50 m² biçilmiş toprak. Başka hiçbir şey yok.
    ================================================================ */
 const AREA = 250;                    // m²
 const SIDE = Math.sqrt(AREA);        // ≈15,81 m
@@ -62,6 +62,15 @@ ground.position.set(0, -.1, 0);
 ground.receiveShadow = true;
 ground.name = 'Ground250';
 scene.add(ground);
+
+/* ---------- BİÇİLMİŞ TOPRAK: zeminin 50 m²'si (10 m x 5 m dikdörtgen) ---------- */
+const SOIL_W = 10, SOIL_D = 5; // 10 x 5 = 50 m²
+const soilMat = new THREE.MeshStandardMaterial({ color: 0xa9632f, roughness: .95 });
+const soil = new THREE.Mesh(new THREE.BoxGeometry(SOIL_W, .12, SOIL_D), soilMat);
+soil.position.set(0, -.04, 0); // üstü y=+0.02: yeşilin hemen üstünde
+soil.receiveShadow = true;
+soil.name = 'PlowedSoil50';
+scene.add(soil);
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
