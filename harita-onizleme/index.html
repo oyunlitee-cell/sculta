@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>250 m² Zemin</title>
+<title>1.000 m² Zemin</title>
 <style>
   body{margin:0;overflow:hidden;font-family:system-ui,sans-serif;background:#8ec9e8}
   #hint{position:fixed;left:10px;bottom:10px;background:#ffffffd9;border-radius:8px;padding:4px 8px;font-size:11px;color:#23401f}
@@ -35,13 +35,13 @@
 import * as THREE from 'three';
 
 /* ================================================================
-   250 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
+   1.000 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
-   - Alan: 250 m²  (kenar = sqrt(250) ≈ 15,81 m, kare)
+   - Alan: 1.000 m²  (kenar = sqrt(1000) ≈ 31,62 m, kare)
    - Görsel öğeler: hafif çimen dokulu yeşil zemin.
    ================================================================ */
-const AREA = 250;                    // m²
-const SIDE = Math.sqrt(AREA);        // ≈15,81 m
+const AREA = 1000;                   // m²
+const SIDE = Math.sqrt(AREA);        // ≈31,62 m
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -50,7 +50,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
-let zoom = 14;
+let zoom = Math.round(14 * SIDE / Math.sqrt(250)); // alanla orantili: ilk acilista haritanin tamami gorunur
 function resize() {
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
@@ -94,7 +94,7 @@ function makeGrassTexture() {
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(6, 6);
+  const rep = Math.max(1, Math.round(SIDE / 2.635)); t.repeat.set(rep, rep); // doku yogunlugu alan buyuse de ayni (karo ~2,64 m)
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -104,7 +104,7 @@ const groundMat = new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roug
 const ground = new THREE.Mesh(new THREE.BoxGeometry(SIDE, .2, SIDE), groundMat);
 ground.position.set(0, -.1, 0);
 ground.receiveShadow = true;
-ground.name = 'Ground250';
+ground.name = 'Ground1000';
 scene.add(ground);
 
 /* ---------- PULLUK MODU: butonla acilir, fare gercekten surer ----------
@@ -125,7 +125,7 @@ const raycaster = new THREE.Raycaster();
 /* Boyama tuvali: tum zemin uzerinde seffaf katman, surdukce uzerine cizilir */
 const PLOW_W = 1.05;                 // pulluk genisligi (m, x1'de)
 let plowScale = 1;                 // buyutme carpani: x1 x2 x3 x4 x5
-const PLOW_PX = 1024;                // tuval cozunurlugu
+const PLOW_PX = 2048;                // tuval cozunurlugu (1.000 m2'de de ~65 px/m, cizim kalitesi ayni)
 const PX_PER_M = PLOW_PX / SIDE;
 const plowCanvas = document.createElement('canvas');
 plowCanvas.width = plowCanvas.height = PLOW_PX;
