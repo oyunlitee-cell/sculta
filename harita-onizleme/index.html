@@ -104,7 +104,7 @@ function makeGrassTexture() {
   return t;
 }
 /* ---------- ZEMİN: sıfırdan tek yeşil kutu (üstü y=0, alanı tam 250 m²) ---------- */
-const groundMat = new THREE.MeshStandardMaterial({ color: 0x63c53e, roughness: .95 }); // cimen tek renk (dokusuz duz yesil)
+const groundMat = new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: .95 }); // eski oyundaki cimen dokusu/deseni
 const ground = new THREE.Mesh(new THREE.BoxGeometry(SIDE, .2, SIDE), groundMat);
 ground.position.set(0, -.1, 0);
 ground.receiveShadow = true;
