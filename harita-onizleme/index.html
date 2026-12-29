@@ -236,21 +236,31 @@ function drawPlowSegment(aPt, bPt) {
     const sm = fr * fr * (3 - 2 * fr);
     return .97 + (h(cell) * (1 - sm) + h(cell + 1) * sm) * .06;
   };
-  // surulen hucreleri isaretle: bugday ekme yalniz bu hucrelere izin verir
+  // surulen hucreleri isaretle + o hucrelerdeki bitki/anizi pullukla temizle (kok de gider, hucre bosalir)
   {
     const lenM = distPx / PX_PER_M;
     const mSteps = Math.max(1, Math.ceil(lenM / .2));
     const effWm = PLOW_W * plowScale;
-    const across = Math.max(1, Math.round(effWm / .24)); // hucre 0,25 m; adim 0,24 m bosluk birakmaz
+    const across = Math.max(2, Math.ceil(effWm / .2) + 1); // hucre 0,25 m; nokta araligi <=0,2 m: bosluk kalmaz
     for (let i = 0; i <= mSteps; i++) {
       const t = i / mSteps;
       const wx = aPt.x + (bPt.x - aPt.x) * t, wz = aPt.z + (bPt.z - aPt.z) * t;
       for (let a = 0; a < across; a++) {
-        const off = across === 1 ? 0 : -(effWm / 2) + (a / (across - 1)) * effWm;
+        const off = -(effWm / 2) + (a / (across - 1)) * effWm;
         const mxp = wx + (-uy) * off, mzp = wz + ux * off; // dik yon: (-uy, ux)
-        plowedCells.add(Math.floor(mxp / .25) + ',' + Math.floor(mzp / .25));
+        const cellKey = Math.floor(mxp / .25) + ',' + Math.floor(mzp / .25);
+        plowedCells.add(cellKey);
+        const pl = plantsByCell.get(cellKey);
+        if (pl) { for (const p of pl) { p.dead = true; plantedCells.delete(p.key); } plantsByCell.delete(cellKey); }
+        const sl = stubbleByCell.get(cellKey);
+        if (sl) { for (const st of sl) { st.dead = true; plantedCells.delete(st.key); } stubbleByCell.delete(cellKey); }
       }
     }
+    let purgedPlants = false, purgedStub = false;
+    for (let i = plants.length - 1; i >= 0; i--) if (plants[i].dead) { plants.splice(i, 1); purgedPlants = true; }
+    for (let i = stubbles.length - 1; i >= 0; i--) if (stubbles[i].dead) { stubbles.splice(i, 1); purgedStub = true; }
+    if (purgedPlants) plants.forEach(p => { p.lastF = -1; p.lastCT = -1; });
+    if (purgedStub) stubblesDirty = true;
   }
   const steps = Math.max(1, Math.ceil(distPx / PX_PER_M / .1));
   const stepR = .09 * PX_PER_M; // adım boyu yarıçapı (m)
@@ -303,6 +313,7 @@ const MAX_WHEAT = 6000;
 const plants = [];        // {x,z,rot,jit,born,lastF,lastCT,key}
 const stubbles = [];      // {x,z,rot}
 const plantedCells = new Set();
+const plantsByCell = new Map(), stubbleByCell = new Map(); // hucre (0,25 m) -> bitkiler/anizlar: pulluk temizligi icin
 let stubblesDirty = false;
 // V5'teki bugdayin aynisi: tek govde (4 koseli koni), V5 ile ayni geometri
 const stalkGeo = new THREE.CylinderGeometry(.075, .035, .8, 4);
@@ -335,11 +346,15 @@ function plantAt(x, z) {
   const key = Math.floor(x / .22) + ',' + Math.floor(z / .22);
   if (plantedCells.has(key)) return;
   plantedCells.add(key);
-  plants.push({
+  const plant = {
     x, z, rot: Math.random() * Math.PI * 2, jit: .85 + Math.random() * .3,
     born: performance.now() / 1000, lastF: -1, lastCT: -1, key,
     goldHex: new THREE.Color().setHSL(.115 + Math.random() * .02, .9, .48 + Math.random() * .1).getHex() // V5'in bitki basi altin tonu
-  });
+  };
+  plants.push(plant);
+  const pk = Math.floor(x / .25) + ',' + Math.floor(z / .25);
+  if (!plantsByCell.has(pk)) plantsByCell.set(pk, []);
+  plantsByCell.get(pk).push(plant);
 }
 function seedSegment(a, b) {
   const dist = Math.hypot(b.x - a.x, b.z - a.z);
@@ -373,7 +388,15 @@ function harvestSegment(a, b) {
     const dx = p.x - (a.x + abx * t), dz = p.z - (a.z + abz * t);
     if (dx * dx + dz * dz <= radius * radius) {
       plants.splice(j, 1);
-      if (stubbles.length < MAX_WHEAT) stubbles.push({ x: p.x, z: p.z, rot: p.rot, jit: p.jit, goldHex: p.goldHex });
+      const pk = Math.floor(p.x / .25) + ',' + Math.floor(p.z / .25);
+      const pl = plantsByCell.get(pk);
+      if (pl) { const ix = pl.indexOf(p); if (ix >= 0) pl.splice(ix, 1); if (!pl.length) plantsByCell.delete(pk); }
+      if (stubbles.length < MAX_WHEAT) {
+        const st = { x: p.x, z: p.z, rot: p.rot, jit: p.jit, goldHex: p.goldHex, key: p.key, pk };
+        stubbles.push(st);
+        if (!stubbleByCell.has(pk)) stubbleByCell.set(pk, []);
+        stubbleByCell.get(pk).push(st);
+      }
       grain += 18 + Math.floor(Math.random() * 12);
       changed = true;
     }
