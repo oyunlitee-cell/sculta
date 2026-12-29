@@ -23,7 +23,7 @@ import * as THREE from 'three';
    250 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 250 m²  (kenar = sqrt(250) ≈ 15,81 m, kare)
-   - Görsel öğeler: yeşil düz zemin + 50 m² biçilmiş toprak. Başka hiçbir şey yok.
+   - Görsel öğeler: yeşil düz zemin + 50 m² biçilmiş toprak + zemine can (tonlar/cizgiler/otlar).
    ================================================================ */
 const AREA = 250;                    // m²
 const SIDE = Math.sqrt(AREA);        // ≈15,81 m
@@ -71,6 +71,70 @@ soil.position.set(0, -.04, 0); // üstü y=+0.02: yeşilin hemen üstünde
 soil.receiveShadow = true;
 soil.name = 'PlowedSoil50';
 scene.add(soil);
+
+/* ---------- ZEMİNE CAN: ton farkları, sürüm çizgileri, ot demetleri, çiçekler ---------- */
+let seed = 19;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const inSoil = (x, z) => Math.abs(x) < 5.3 && Math.abs(z) < 2.7; // toprak dikdörtgeni + pay
+
+// yeşil ton yamaları (sadece çimen üstünde)
+const patchMats = [0x57b832, 0x74d84a, 0x4da528].map(c =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: .95 }));
+const patchGeo = new THREE.CircleGeometry(1, 18);
+patchGeo.rotateX(-Math.PI / 2);
+let placedPatches = 0, guardP = 0;
+while (placedPatches < 42 && guardP++ < 400) {
+  const x = -7.6 + rnd() * 15.2, z = -7.6 + rnd() * 15.2;
+  if (inSoil(x, z)) continue;
+  const m = new THREE.Mesh(patchGeo, patchMats[placedPatches % 3]);
+  m.position.set(x, .012, z);
+  m.scale.set(1 + rnd() * 1.8, 1, .8 + rnd() * 1.2);
+  m.rotation.y = rnd() * Math.PI;
+  m.receiveShadow = true;
+  m.name = 'GrassPatch';
+  scene.add(m);
+  placedPatches++;
+}
+
+// toprağa sürüm çizgileri (koyu ince şeritler)
+const furrowMat = new THREE.MeshStandardMaterial({ color: 0x7d4f26, roughness: 1 });
+for (let i = 0; i < 9; i++) {
+  const f = new THREE.Mesh(new THREE.BoxGeometry(SOIL_W - .2, .03, .18), furrowMat);
+  f.position.set(0, .035, -2 + i * .5);
+  f.receiveShadow = true;
+  f.name = 'Furrow';
+  scene.add(f);
+}
+
+// ot demetleri (sadece çimen üstünde)
+const tuftMats = [0x3f9e22, 0x86e055].map(c =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: .9 }));
+const tuftGeo = new THREE.ConeGeometry(.1, .38, 5);
+let placedTufts = 0, guardT = 0;
+const flowerSpots = [];
+while (placedTufts < 90 && guardT++ < 900) {
+  const x = -7.6 + rnd() * 15.2, z = -7.6 + rnd() * 15.2;
+  if (inSoil(x, z)) continue;
+  const m = new THREE.Mesh(tuftGeo, tuftMats[placedTufts % 2]);
+  m.position.set(x, .17, z);
+  m.rotation.y = rnd() * Math.PI;
+  m.scale.setScalar(.8 + rnd() * .7);
+  m.name = 'GrassTuft';
+  scene.add(m);
+  if (placedTufts % 7 === 0) flowerSpots.push([x, z]);
+  placedTufts++;
+}
+
+// birkaç küçük çiçek (ot demetlerinin üstünde)
+const flowerMats = [0xffd23e, 0xffffff, 0xff7eb6].map(c =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: .6 }));
+const flowerGeo = new THREE.SphereGeometry(.085, 8, 6);
+flowerSpots.slice(0, 14).forEach(([x, z], i) => {
+  const m = new THREE.Mesh(flowerGeo, flowerMats[i % 3]);
+  m.position.set(x, .42, z);
+  m.name = 'Flower';
+  scene.add(m);
+});
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
