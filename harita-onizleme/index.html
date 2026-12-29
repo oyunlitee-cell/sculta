@@ -38,7 +38,7 @@ import * as THREE from 'three';
    250 m² YEŞİL DÜZ ZEMİN — SIFIRDAN, ASSETSIZ
    - Hiçbir dosya/asset yüklenmez; zemin kodla sıfırdan oluşturulur.
    - Alan: 250 m²  (kenar = sqrt(250) ≈ 15,81 m, kare)
-   - Görsel öğeler: hafif çimen dokulu yeşil zemin + 50 m² biçilmiş toprak (dağınık parçalı, kenarı feather geçişli).
+   - Görsel öğeler: hafif çimen dokulu yeşil zemin.
    ================================================================ */
 const AREA = 250;                    // m²
 const SIDE = Math.sqrt(AREA);        // ≈15,81 m
@@ -106,85 +106,6 @@ ground.position.set(0, -.1, 0);
 ground.receiveShadow = true;
 ground.name = 'Ground250';
 scene.add(ground);
-
-/* ---------- BİÇİLMİŞ TOPRAK: zeminin 50 m²'si (10 m x 5 m dikdörtgen) ---------- */
-const SOIL_W = 10, SOIL_D = 5; // 10 x 5 = 50 m²
-const soilMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 1 });
-const soil = new THREE.Mesh(new THREE.BoxGeometry(SOIL_W, .12, SOIL_D), soilMat);
-soil.position.set(0, -.055, 0); // üstü y=+0.005: çimenle neredeyse aynı seviye (sonradan eklenmiş gibi durmasın)
-soil.receiveShadow = true;
-soil.name = 'Düzleşmiş Toprak'; // kayitli parca: kayitli/duzlesmis-toprak/
-scene.add(soil);
-
-/* ---------- TOPRAK DETAYI: uzun şerit yok, dağınık toprak parçaları ---------- */
-let sseed = 7;
-const srnd = () => { sseed = (sseed * 16807) % 2147483647; return sseed / 2147483647; };
-// Çimen-toprak geçişi: FEATHER (tüy gibi incelen) kenar — toprak kenara doğru
-// noise ile aşınarak çimene karışır; düz çizgi kalmaz (oyunlarda standart teknik).
-function makeTransitionTexture() {
-  const FEATHER = .9; // geçiş genişliği (m)
-  const PW = SOIL_W + FEATHER * 2, PD = SOIL_D + FEATHER * 2;
-  const Wpx = 1024, Hpx = Math.round(1024 * PD / PW);
-  const c = document.createElement('canvas'); c.width = Wpx; c.height = Hpx;
-  const g = c.getContext('2d');
-  const img = g.createImageData(Wpx, Hpx);
-  const hash2 = (ix, iz) => { const v = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453; return v - Math.floor(v); };
-  const vnoise = (x, z) => {
-    const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
-    const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
-    const a = hash2(ix, iz), b = hash2(ix + 1, iz), cc = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
-    return a + (b - a) * ux + (cc - a) * uz + (a - b - cc + d) * ux * uz;
-  };
-  const fbm = (x, z) => .55 * vnoise(x, z) + .3 * vnoise(x * 2.3 + 13.7, z * 2.3 + 7.1) + .15 * vnoise(x * 5.1 + 31.7, z * 5.1 + 17.3);
-  const ss = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-  const hw = SOIL_W / 2, hd = SOIL_D / 2;
-  for (let py = 0; py < Hpx; py++) {
-    for (let px = 0; px < Wpx; px++) {
-      const x = (px / Wpx - .5) * PW;
-      const z = (.5 - py / Hpx) * PD;
-      const qx = Math.abs(x) - hw, qz = Math.abs(z) - hd;
-      const sdf = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
-      const edge = sdf + (fbm(x * 1.4 + 10, z * 1.4 + 3) - .5) * 1.0; // düzensiz aşınma
-      const fade = ss((FEATHER - edge) / (2 * FEATHER));
-      const t = Math.min(1, Math.max(0, edge / FEATHER * .5 + .5)); // iç: toprak, dış: zeytin çimen tonu
-      const speck = .92 + fbm(x * 6 + 40, z * 6 + 21) * .16;
-      const idx = (py * Wpx + px) * 4;
-      img.data[idx]     = (138 + (110 - 138) * t) * speck;
-      img.data[idx + 1] = (90 + (140 - 90) * t) * speck;
-      img.data[idx + 2] = (46 + (55 - 46) * t) * speck;
-      img.data[idx + 3] = fade * 255;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-const transGeo = new THREE.PlaneGeometry(SOIL_W + 1.8, SOIL_D + 1.8);
-transGeo.rotateX(-Math.PI / 2);
-const transMesh = new THREE.Mesh(transGeo, new THREE.MeshStandardMaterial({
-  map: makeTransitionTexture(), transparent: true, depthWrite: false, roughness: 1
-}));
-transMesh.position.set(0, .008, 0);
-transMesh.receiveShadow = true;
-transMesh.name = 'SoilTransition';
-transMesh.renderOrder = 1;
-scene.add(transMesh);
-const clumpMats = [0x85592c, 0x916231, 0x7a4e24, 0x9c6a36].map(c => // baz toprak rengine yakin tonlar
-  new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
-const clumpGeo = new THREE.DodecahedronGeometry(1, 0);
-for (let i = 0; i < 170; i++) {
-  const m = new THREE.Mesh(clumpGeo, clumpMats[i % 4]);
-  const sc = .04 + srnd() * .08; // hepsi küçük parça (büyük parça yok)
-  const sy = sc * (.22 + srnd() * .2); // basik: sadece tepesi gorunsun
-  m.position.set(-4.85 + srnd() * 9.7, .005 + sy * .15, -2.35 + srnd() * 4.7); // derine gomulu
-  m.scale.set(sc * (.8 + srnd() * .5), sy, sc * (.8 + srnd() * .5));
-  m.rotation.set(srnd() * .6 - .3, srnd() * Math.PI * 2, srnd() * .6 - .3);
-  m.receiveShadow = true;
-  m.name = 'SoilClump';
-  scene.add(m);
-}
 
 /* ---------- PULLUK MODU: butonla acilir, fare gercekten surer ----------
    Eski hal: zemine duz oval lekeler basiyordu (benek benek duruyordu).

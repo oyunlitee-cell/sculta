@@ -9,3 +9,4 @@ Tarlanın ortasında duran düz toprak parçasının kayıtlı hâli (sonra kull
 - Kaynak: `harita-onizleme/index.html` merkezindeki düz toprak parçası (`PlowedSoil50` → sahne adı: Düzleşmiş Toprak)
 
 Not: Kenardaki feather geçiş (0,9 m) ve üstündeki 170 küçük parçacık bu GLB'ye dahil değildir; kayıt yalnızca düz parçanın kendisidir.
+Not: Bu parca sahneden kaldirildi; kayit olarak duruyor, sonra kullanilabilir.
