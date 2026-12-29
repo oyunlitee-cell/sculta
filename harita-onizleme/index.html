@@ -36,7 +36,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
-let zoom = 62;
+let zoom = 38; // yakin basla: karo detayi gorunsun, tekerlekle uzaklasilabilir
 function resize() {
   const a = innerWidth / innerHeight;
   camera.left = -zoom * a; camera.right = zoom * a;
