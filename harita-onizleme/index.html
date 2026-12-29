@@ -530,24 +530,33 @@ clearBtn.onclick = () => {
 
 /* ---------- KAMERA: V5 ile aynı açı, sürükle + tekerlek ---------- */
 const camTarget = new THREE.Vector3(0, 0, 0);
-function fitView() { // arazi ekrana otursun, alt kose ekran tabaninda
+const world = new THREE.Vector3();
+function fitView() { // arazi ekrana otursun: koseler ekranda, alt kenar ekran tabaninda (sayisal fit)
   fitReady = true; __fitting = true;
   const a = innerWidth / innerHeight;
-  zoom = Math.max(SIDE * .428, SIDE * .721 / a);
   camTarget.x = 0; camTarget.z = 0;
-  const GAP = zoom - SIDE * .4193; // alt kose ile ekran tabani arasi (dunya birimi)
-  if (GAP > 0) {
-    const d = Math.min(GAP / .593, 80); // kaydirma mesafesi
-    camTarget.x -= d * Math.SQRT1_2;
-    camTarget.z -= d * Math.SQRT1_2;
+  updateCamera();
+  camera.updateMatrixWorld(true);
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const upv = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const h = SIDE / 2;
+  let mx = 0, my = 0, minY = Infinity;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const cx = sx * h * right.x + sz * h * right.z;
+    const cy = sx * h * upv.x + sz * h * upv.z;
+    mx = Math.max(mx, Math.abs(cx)); my = Math.max(my, Math.abs(cy)); minY = Math.min(minY, cy);
   }
+  zoom = Math.max(my, mx / a) * 1.02;
+  const g = new THREE.Vector3(upv.x, 0, upv.z);
+  const k = g.length();
+  if (k > 1e-6) { g.normalize(); camTarget.addScaledVector(g, (minY + zoom) / k); }
   resize();
+  updateCamera();
   __fitting = false;
 }
 fitView();
-const world = new THREE.Vector3();
 function updateCamera() {
-  camera.position.copy(camTarget).add(world.set(24, 25, 24).multiplyScalar(3.2)); // izometrik bakis acisi (oyundaki eski aci)
+  camera.position.copy(camTarget).add(world.set(0, 25, 33.941).multiplyScalar(3.2)); // karenin kenarina donuk izometrik bakis (yukseklik acisi ayni ~36,4°; baklava gorunumu yok)
   camera.lookAt(camTarget);
 }
 updateCamera();

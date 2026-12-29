@@ -56,7 +56,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 
-const ISO_DIR = new THREE.Vector3(24, 25, 24).normalize(); // eski oyundaki bakış açısı
+const ISO_DIR = new THREE.Vector3(0, 25, 33.941).normalize(); // karenin kenarına dönük izometrik bakış (yükseklik açısı ~36,4°; baklava görünümü yok)
 let aspect = innerWidth / innerHeight;
 let zoom = Math.max(SIDE * .428, SIDE * .721 / aspect);    // karenin köşeleri ekrana sığsın
 const camera = new THREE.OrthographicCamera(-zoom * aspect, zoom * aspect, zoom, -zoom, .1, 500);
@@ -261,15 +261,26 @@ function updateCamera() {
   camera.position.copy(camTarget).addScaledVector(ISO_DIR, 120);
   camera.lookAt(camTarget);
 }
-function fitView() { // arsanın köşeleri ekranda, alt köşe ekran tabanında
+function fitView() { // arsanın köşeleri ekranda, alt kenar ekran tabanında (sayısal fit)
   fitReady = true;
   const a = innerWidth / innerHeight;
-  zoom = Math.max(SIDE * .428, SIDE * .721 / a);
   camTarget.set(0, 0, 0);
-  const GAP = zoom - SIDE * .4193;
-  const d = Math.min(GAP / .593, SIDE);
-  const fwd = new THREE.Vector3(-ISO_DIR.x, 0, -ISO_DIR.z).normalize();
-  camTarget.addScaledVector(fwd, d);
+  updateCamera();
+  camera.updateMatrixWorld(true);
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const upv = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const h = SIDE / 2;
+  let mx = 0, my = 0, minY = Infinity;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const cx = sx * h * right.x + sz * h * right.z;
+    const cy = sx * h * upv.x + sz * h * upv.z;
+    mx = Math.max(mx, Math.abs(cx)); my = Math.max(my, Math.abs(cy)); minY = Math.min(minY, cy);
+  }
+  zoom = Math.max(my, mx / a) * 1.02;
+  const g = new THREE.Vector3(upv.x, 0, upv.z);
+  const k = g.length();
+  if (k > 1e-6) { g.normalize(); camTarget.addScaledVector(g, (minY + zoom) / k); }
+  clampTarget();
   applyZoom();
   updateCamera();
 }
