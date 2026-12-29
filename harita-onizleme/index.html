@@ -2,19 +2,19 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>250 m² yeşil düz zemin (sıfırdan)</title>
+<title>250 m² Zemin</title>
 <style>
   body{margin:0;overflow:hidden;font-family:system-ui,sans-serif;background:#8ec9e8}
-  #hint{position:fixed;left:12px;bottom:12px;background:#ffffffd9;border-radius:10px;padding:8px 12px;font-size:13px;color:#23401f}
-  #plowBtn{position:fixed;left:12px;top:12px;border:0;border-radius:12px;padding:10px 16px;font-size:15px;font-weight:700;background:#ffffffd9;color:#4a3208;cursor:pointer;box-shadow:0 2px 8px #0003}
+  #hint{position:fixed;left:10px;bottom:10px;background:#ffffffd9;border-radius:8px;padding:4px 8px;font-size:11px;color:#23401f}
+  #plowBtn{position:fixed;left:10px;top:10px;border:0;border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:700;background:#ffffffd9;color:#4a3208;cursor:pointer;box-shadow:0 2px 8px #0003}
   #plowBtn.on{background:#ffd23e;color:#4a3208}
-  #plowSizes{position:fixed;left:12px;top:62px;display:flex;gap:6px}
-  .plowSize{border:0;border-radius:10px;padding:7px 12px;font-size:14px;font-weight:700;background:#ffffffd9;color:#7a5208;cursor:pointer;box-shadow:0 2px 8px #0003}
+  #plowSizes{position:fixed;left:10px;top:46px;display:flex;gap:4px}
+  .plowSize{border:0;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700;background:#ffffffd9;color:#7a5208;cursor:pointer;box-shadow:0 2px 8px #0003}
   .plowSize.on{background:#ffd23e;color:#4a3208}
-  #clearBtn{position:fixed;left:12px;top:106px;border:0;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;background:#ffffffd9;color:#23401f;cursor:pointer;box-shadow:0 2px 8px #0003}
-  #seedBtn{position:fixed;left:12px;top:150px;border:0;border-radius:12px;padding:9px 15px;font-size:15px;font-weight:700;background:#ffffffd9;color:#2c4d12;cursor:pointer;box-shadow:0 2px 8px #0003}
+  #clearBtn{position:fixed;left:10px;top:80px;border:0;border-radius:9px;padding:5px 10px;font-size:12px;font-weight:600;background:#ffffffd9;color:#23401f;cursor:pointer;box-shadow:0 2px 8px #0003}
+  #seedBtn{position:fixed;left:10px;top:114px;border:0;border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:700;background:#ffffffd9;color:#2c4d12;cursor:pointer;box-shadow:0 2px 8px #0003}
   #seedBtn.on{background:#8fe06a;color:#17300a}
-  #harvestBtn{position:fixed;left:12px;top:196px;border:0;border-radius:12px;padding:9px 15px;font-size:15px;font-weight:700;background:#ffffffd9;color:#7a5208;cursor:pointer;box-shadow:0 2px 8px #0003}
+  #harvestBtn{position:fixed;left:10px;top:150px;border:0;border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:700;background:#ffffffd9;color:#7a5208;cursor:pointer;box-shadow:0 2px 8px #0003}
   #harvestBtn.on{background:#ffd23e;color:#4a3208}
 </style>
 <script type="importmap">
@@ -25,12 +25,12 @@
 </script>
 </head>
 <body>
-<div id="hint">Sürükle: gez &nbsp;•&nbsp; Fare tekerleği: yakınlaştır / uzaklaştır</div>
-<button id="plowBtn">🚜 Pulluk: Kapalı</button>
+<div id="hint">Sürükle: gez • Tekerlek: zoom</div>
+<button id="plowBtn">🚜 Pulluk</button>
 <div id="plowSizes"><button class="plowSize on" data-scale="1">×1</button><button class="plowSize" data-scale="2">×2</button><button class="plowSize" data-scale="3">×3</button><button class="plowSize" data-scale="4">×4</button><button class="plowSize" data-scale="5">×5</button></div>
-<button id="clearBtn">↺ Sürülenleri temizle</button>
-<button id="seedBtn">🌱 Buğday Ek: Kapalı</button>
-<button id="harvestBtn">🌾 Biçme: Kapalı</button>
+<button id="clearBtn">↺ Temizle</button>
+<button id="seedBtn">🌱 Ek</button>
+<button id="harvestBtn">🌾 Biç</button>
 <script type="module">
 import * as THREE from 'three';
 
@@ -194,7 +194,7 @@ const clearBtn = document.getElementById('clearBtn');
 const seedBtn = document.getElementById('seedBtn');
 const harvestBtn = document.getElementById('harvestBtn');
 const hintEl = document.getElementById('hint');
-const HINT_OFF = 'Sürükle: gez • Fare tekerleği: yakınlaştır / uzaklaştır';
+const HINT_OFF = 'Sürükle: gez • Tekerlek: zoom';
 let plowMode = false, plowing = false, lastPlow = null, plowDirty = false;
 let plowHeading = null; // yumusatilmis surus yonu (tuval uzayi): cizgiler kaymasin diye
 let seedMode = false, harvestMode = false, lastActionPt = null, grain = 0;
@@ -321,44 +321,27 @@ const plants = [];        // {x,z,rot,jit,born,lastF,lastCT,key}
 const stubbles = [];      // {x,z,rot}
 const plantedCells = new Set();
 let stubblesDirty = false;
-function mergedWheatGeometry() {
-  const stalk = new THREE.CylinderGeometry(.012, .02, .62, 5, 1); stalk.translate(0, .31, 0);
-  const head = new THREE.ConeGeometry(.045, .3, 6); head.translate(0, .72, 0);
-  const pos = [], nor = [];
-  for (const g of [stalk.toNonIndexed(), head.toNonIndexed()]) {
-    pos.push(...g.attributes.position.array);
-    nor.push(...g.attributes.normal.array);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  return geo;
-}
-const wheatMesh = new THREE.InstancedMesh(mergedWheatGeometry(),
+// V5'teki bugdayin aynisi: tek govde (4 koseli koni), V5 ile ayni geometri
+const stalkGeo = new THREE.CylinderGeometry(.075, .035, .8, 4);
+stalkGeo.translate(0, .4, 0);
+const wheatMesh = new THREE.InstancedMesh(stalkGeo,
   new THREE.MeshStandardMaterial({ roughness: .9 }), MAX_WHEAT);
 wheatMesh.name = 'Wheat';
 wheatMesh.count = 0;
 wheatMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 wheatMesh.castShadow = true;
 scene.add(wheatMesh);
-const stubbleGeo = new THREE.CylinderGeometry(.015, .028, .13, 5); stubbleGeo.translate(0, .065, 0);
-const stubbleMesh = new THREE.InstancedMesh(stubbleGeo,
-  new THREE.MeshStandardMaterial({ color: 0xd9b45c, roughness: 1 }), MAX_WHEAT);
+const stubbleMesh = new THREE.InstancedMesh(stalkGeo,
+  new THREE.MeshStandardMaterial({ roughness: 1 }), MAX_WHEAT); // aniz: ayni govde, boy .13 + bitkinin altin rengi
 stubbleMesh.name = 'Stubble';
 stubbleMesh.count = 0;
 stubbleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 scene.add(stubbleMesh);
 
-function growthF(age) { // V5 ile ayni asamalar: 0sn .15 -> 30sn 1.0
-  const pts = [[0, .15], [7.5, .325], [15, .5], [22.5, .75], [30, 1]];
+function growthF(age) { // V5 ile birebir ayni formul: 15 sn yari boy, 30 sn tam olgun
+  if (age >= 30) return 1;
   if (age <= 0) return .15;
-  for (let i = 1; i < pts.length; i++) {
-    if (age <= pts[i][0]) {
-      const t0 = pts[i-1][0], f0 = pts[i-1][1], t1 = pts[i][0], f1 = pts[i][1];
-      return f0 + (f1 - f0) * (age - t0) / (t1 - t0);
-    }
-  }
-  return 1;
+  return age < 15 ? .15 + .35 * (age / 15) : .5 + .5 * ((age - 15) / 15);
 }
 function plantAt(x, z) {
   if (plants.length >= MAX_WHEAT) return;
@@ -368,16 +351,25 @@ function plantAt(x, z) {
   plantedCells.add(key);
   plants.push({
     x, z, rot: Math.random() * Math.PI * 2, jit: .85 + Math.random() * .3,
-    born: performance.now() / 1000, lastF: -1, lastCT: -1, key
+    born: performance.now() / 1000, lastF: -1, lastCT: -1, key,
+    goldHex: new THREE.Color().setHSL(.115 + Math.random() * .02, .9, .48 + Math.random() * .1).getHex() // V5'in bitki basi altin tonu
   });
 }
 function seedSegment(a, b) {
   const dist = Math.hypot(b.x - a.x, b.z - a.z);
   const steps = Math.max(1, Math.ceil(dist / .12));
+  const effW = PLOW_W * plowScale; // ekim seridi de x olcegiyle buyur
+  const nOff = Math.max(1, Math.round(effW / .25));
+  let perpX = 0, perpZ = 1;
+  if (dist > .001) { perpX = -(b.z - a.z) / dist; perpZ = (b.x - a.x) / dist; }
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
-    plantAt(a.x + (b.x - a.x) * t + (Math.random() * 2 - 1) * .05,
-            a.z + (b.z - a.z) * t + (Math.random() * 2 - 1) * .05);
+    const bx = a.x + (b.x - a.x) * t, bz = a.z + (b.z - a.z) * t;
+    for (let k = 0; k < nOff; k++) {
+      const off = nOff === 1 ? 0 : (k - (nOff - 1) / 2) * .25;
+      plantAt(bx + perpX * off + (Math.random() * 2 - 1) * .04,
+              bz + perpZ * off + (Math.random() * 2 - 1) * .04);
+    }
     if (dist < .001) plantAt(a.x + (Math.random() * 2 - 1) * .06, a.z + (Math.random() * 2 - 1) * .06);
   }
 }
@@ -395,7 +387,7 @@ function harvestSegment(a, b) {
       const dx = p.x - px, dz = p.z - pz;
       if (dx * dx + dz * dz <= radius * radius && now - p.born >= 30) {
         plants.splice(j, 1);
-        if (stubbles.length < MAX_WHEAT) stubbles.push({ x: p.x, z: p.z, rot: p.rot });
+        if (stubbles.length < MAX_WHEAT) stubbles.push({ x: p.x, z: p.z, rot: p.rot, jit: p.jit, goldHex: p.goldHex });
         grain += 18 + Math.floor(Math.random() * 12);
         changed = true;
       }
@@ -407,7 +399,7 @@ function harvestSegment(a, b) {
     refreshModeButtons();
   }
 }
-const wheatYoung = new THREE.Color(0x58c62e), wheatGold = new THREE.Color(0xd9a531);
+const wheatYoung = new THREE.Color(0x58c62e), tmpGold = new THREE.Color();
 const tmpColor = new THREE.Color(), tmpMat4 = new THREE.Matrix4();
 const tmpQuat = new THREE.Quaternion(), tmpPos = new THREE.Vector3();
 const tmpScaleV = new THREE.Vector3(), tmpEuler = new THREE.Euler();
@@ -420,19 +412,18 @@ function updateWheat() {
     const f = growthF(age);
     if (Math.abs(f - p.lastF) > .002) {
       p.lastF = f;
-      tmpPos.set(p.x, .006, p.z);
+      tmpPos.set(p.x, .02, p.z);
       tmpEuler.set(0, p.rot, 0); tmpQuat.setFromEuler(tmpEuler);
-      const th = .75 + .25 * f;
-      tmpScaleV.set(th, f * p.jit, th);
+      tmpScaleV.set(1, f * p.jit, 1); // V5: olcek yalniz boyda
       tmpMat4.compose(tmpPos, tmpQuat, tmpScaleV);
       wheatMesh.setMatrixAt(i, tmpMat4);
       mDirty = true;
     }
-    const ct = Math.min(1, Math.max(0, (age - 12) / 15));
+    const ct = age < 15 ? 0 : Math.min(1, (age - 15) / 15); // V5: 15 sn yesil, sonra bitkinin altinina donus
     const bucket = Math.round(ct * 20);
     if (bucket !== p.lastCT) {
       p.lastCT = bucket;
-      tmpColor.copy(wheatYoung).lerp(wheatGold, ct);
+      tmpColor.copy(wheatYoung).lerp(tmpGold.setHex(p.goldHex), ct);
       wheatMesh.setColorAt(i, tmpColor);
       cDirty = true;
     }
@@ -443,14 +434,16 @@ function updateWheat() {
   if (stubblesDirty) {
     for (let i = 0; i < stubbles.length; i++) {
       const st = stubbles[i];
-      tmpPos.set(st.x, .006, st.z);
+      tmpPos.set(st.x, .02, st.z);
       tmpEuler.set(0, st.rot, 0); tmpQuat.setFromEuler(tmpEuler);
-      tmpScaleV.set(1, 1, 1);
+      tmpScaleV.set(1, st.jit * .13, 1); // V5 anizi: boyun .13'u, sari kalir
       tmpMat4.compose(tmpPos, tmpQuat, tmpScaleV);
       stubbleMesh.setMatrixAt(i, tmpMat4);
+      stubbleMesh.setColorAt(i, tmpGold.setHex(st.goldHex));
     }
     stubbleMesh.count = stubbles.length;
     stubbleMesh.instanceMatrix.needsUpdate = true;
+    if (stubbleMesh.instanceColor) stubbleMesh.instanceColor.needsUpdate = true;
     stubblesDirty = false;
   }
 }
@@ -477,16 +470,15 @@ function plowAlong(e) {
   lastPlow = pt.clone();
 }
 function refreshModeButtons() {
-  plowBtn.textContent = plowMode ? '🚜 Pulluk: Açık' : '🚜 Pulluk: Kapalı';
   plowBtn.classList.toggle('on', plowMode);
-  seedBtn.textContent = seedMode ? '🌱 Buğday Ek: Açık' : '🌱 Buğday Ek: Kapalı';
   seedBtn.classList.toggle('on', seedMode);
-  harvestBtn.textContent = (harvestMode ? '🌾 Biçme: Açık' : '🌾 Biçme: Kapalı') + (grain > 0 ? ' • 🧺 ' + grain : '');
+  harvestBtn.textContent = '🌾 Biç' + (grain > 0 ? ' 🧺' + grain : '');
   harvestBtn.classList.toggle('on', harvestMode);
   document.body.style.cursor = (plowMode || seedMode || harvestMode) ? 'crosshair' : '';
-  hintEl.textContent = plowMode ? 'Pulluk açık: fareyi sürükle, çimen sürülmüş toprağa dönüşsün 🚜 • Genişlik ' + (PLOW_W * plowScale).toFixed(2) + ' m'
-    : seedMode ? 'Buğday ek açık: sürülmüş toprağa fareyi sürükle 🌱 • 30 saniyede olgunlaşır'
-    : harvestMode ? 'Biçme açık: olgun buğdayın üstünden fareyi sürükle 🌾'
+  const wTxt = (PLOW_W * plowScale).toFixed(2) + ' m';
+  hintEl.textContent = plowMode ? 'Pulluk 🚜 ' + wTxt
+    : seedMode ? 'Ekim: sürülmüşe sürükle 🌱 • ' + wTxt + ' • 30 sn'
+    : harvestMode ? 'Biçme 🌾 ' + wTxt
     : HINT_OFF;
 }
 function setOnlyMode(which) {
@@ -501,7 +493,7 @@ document.querySelectorAll('.plowSize').forEach(b => {
   b.onclick = () => {
     plowScale = parseFloat(b.dataset.scale);
     document.querySelectorAll('.plowSize').forEach(x => x.classList.toggle('on', x === b));
-    if (plowMode) hintEl.textContent = 'Pulluk açık: fareyi sürükle, çimen sürülmüş toprağa dönüşsün 🚜 • Genişlik ' + (PLOW_W * plowScale).toFixed(2) + ' m';
+    if (plowMode || seedMode || harvestMode) refreshModeButtons(); // x degisince genislik yazisi da guncellenir
   };
 });
 clearBtn.onclick = () => {
