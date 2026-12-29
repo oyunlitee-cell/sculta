@@ -188,6 +188,7 @@ const clearBtn = document.getElementById('clearBtn');
 const hintEl = document.getElementById('hint');
 const HINT_OFF = 'Sürükle: gez • Fare tekerleği: yakınlaştır / uzaklaştır';
 let plowMode = false, plowing = false, lastPlow = null, plowDirty = false;
+let plowHeading = null; // yumusatilmis surus yonu (tuval uzayi): cizgiler kaymasin diye
 const raycaster = new THREE.Raycaster();
 
 /* Boyama tuvali: tum zemin uzerinde seffaf katman, surdukce uzerine cizilir */
@@ -227,8 +228,22 @@ function drawPlowSegment(aPt, bPt) {
   const A = toPx(aPt), B = toPx(bPt);
   const dx = B.x - A.x, dy = B.y - A.y;
   const distPx = Math.hypot(dx, dy);
-  const ux = distPx > 0 ? dx / distPx : 1, uy = distPx > 0 ? dy / distPx : 0;
-  const pxv = -uy, pyv = ux; // dik youn (tuval uzayi)
+  let ux = distPx > 0 ? dx / distPx : 1, uy = distPx > 0 ? dy / distPx : 0;
+  // Yon yumusatma: ham fare yonu her olayda biraz degisir; cizgiler o ham yone
+  // dizilirse ilerlerken saga sola kayarlar. Yonu ~0,8 m'lik pencereyle yumusat:
+  // cizgiler yerinde durur, keskin donuslerde yavasca birlikte donerler.
+  if (distPx > 0) {
+    if (!plowHeading) plowHeading = { x: ux, y: uy };
+    else {
+      const w = Math.min(1, Math.max(.08, (distPx / PX_PER_M) / .8));
+      const hx = plowHeading.x + (ux - plowHeading.x) * w;
+      const hy = plowHeading.y + (uy - plowHeading.y) * w;
+      const hl = Math.hypot(hx, hy);
+      if (hl > .001) plowHeading = { x: hx / hl, y: hy / hl };
+    }
+    ux = plowHeading.x; uy = plowHeading.y;
+  }
+  const pxv = -uy, pyv = ux; // dik yon (yumusatilmis yone gore)
   const ang = Math.atan2(uy, ux);
   const steps = Math.max(1, Math.ceil(distPx / PX_PER_M / .055));
   const stepR = .09 * PX_PER_M; // adım boyu yarıçapı (m)
@@ -325,10 +340,10 @@ function updateCamera() {
 updateCamera();
 let dragging = false, lastX = 0, lastY = 0;
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (plowMode) { plowing = true; lastPlow = null; plowAlong(e); }
+  if (plowMode) { plowing = true; lastPlow = null; plowHeading = null; plowAlong(e); }
   else { dragging = true; lastX = e.clientX; lastY = e.clientY; }
 });
-addEventListener('pointerup', () => { dragging = false; plowing = false; lastPlow = null; });
+addEventListener('pointerup', () => { dragging = false; plowing = false; lastPlow = null; plowHeading = null; });
 addEventListener('pointermove', e => {
   if (plowing) { plowAlong(e); return; }
   if (!dragging) return;
