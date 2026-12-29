@@ -51,7 +51,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec9e8);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
 const _aspect0 = innerWidth / innerHeight;
-let zoom = Math.max(SIDE * .44, SIDE * .7416 / _aspect0); // izometrik: kare taban ekrana degsin (alt kenar tabanda)
+let zoom = Math.max(SIDE * .498, SIDE * .838 / _aspect0); // izometrik: kare taban ekrana degsin (alt kenar tabanda)
 let userInteracted = false, fitReady = false, __fitting = false; // kullanici zoom/pan yapana kadar her boyut degisiminde fit yenilenir
 function resize() {
   if (fitReady && !userInteracted && !__fitting) { fitView(); return; }
@@ -113,9 +113,9 @@ scene.add(ground);
 
 /* ---------- TAM KARE TABAN: baklava dış sınır kalktı ----------
    İzometrik alan (elmas) bu kare tabanın içinde durur; kamera açısı, alan
-   geometrisi ve karo düzeni aynen korunur. Dört kenar eşit (92 m), tabanın
+   geometrisi ve karo düzeni aynen korunur. Dört kenar eşit (104 m), tabanın
    tamamı oynanabilir alandır. Taban üstü y=-0,04 (alanın altında). */
-const BASE_SIDE = 92;                    // kare taban kenarı (m, dört kenar eşit)
+const BASE_SIDE = 104;                    // kare taban kenarı (m, dört kenar eşit)
 const baseTex = makeGrassTexture();
 baseTex.repeat.set(BASE_SIDE / 2.635, BASE_SIDE / 2.635); // doku yoğunluğu alanla aynı
 const baseGeo = new THREE.BoxGeometry(BASE_SIDE, .4, BASE_SIDE);
@@ -154,7 +154,7 @@ const raycaster = new THREE.Raycaster();
 const PLOW_W = 1.05;                 // pulluk genisligi (m, x1'de)
 let plowScale = 1;                 // buyutme carpani: x1 x2 x3 x4 x5
 const PLOW_PX = 4096;                // tuval cozunurlugu (4.000 m2'de de ~65 px/m, cizim kalitesi ayni)
-const PX_PER_M = PLOW_PX / BASE_SIDE;    // tuval tum kare tabani kapsar (92 m)
+const PX_PER_M = PLOW_PX / BASE_SIDE;    // tuval tum kare tabani kapsar (104 m)
 const plowCanvas = document.createElement('canvas');
 plowCanvas.width = plowCanvas.height = PLOW_PX;
 const plowCtx = plowCanvas.getContext('2d');
@@ -228,7 +228,7 @@ function spawnPlowClumps(aPt, bPt, ux, uy) {
 /* Dunya (x,z) -> tuval pikseli. Gercek PlaneGeometry UV olcumunde tuval ustu
    (py=0) z=-kenara karsilik gelir; o yuzden py'de z AYNI isaretli kullanilir.
    ( onceki ters isaret boyayi farenin ayna goruntusune ceviriyordu ) */
-function toPx(pt) { // dunya (x,z) -> kare taban yerel (lx,lz) -> tuval pikseli (taban 92 m)
+function toPx(pt) { // dunya (x,z) -> kare taban yerel (lx,lz) -> tuval pikseli (taban 104 m)
   const lx = (pt.x - pt.z) * Math.SQRT1_2;
   const lz = (pt.x + pt.z) * Math.SQRT1_2;
   return {
