@@ -4056,15 +4056,16 @@ var GARAJ=null;
     if(!groundPt(e,_gp)) return;
     var x=_gp.x+dragGaraj.dx, z=_gp.z+dragGaraj.dz;
     var s=Math.min(133,Math.max(-44,x+z)), d=Math.min(44,Math.max(-44,x-z));
-    GARAJ.position.set((s+d)/2,.15,(s-d)/2);
+    var _sn=function(v){ var O=-45.39218,T=0.4472136; return O+(Math.round((v-O)/T-0.5)+0.5)*T; }; // karo merkezine oturt
+    GARAJ.position.set(_sn((s+d)/2),.15,_sn((s-d)/2));
   });
   function endDrag(){ if(garajCandidate){ clearTimeout(garajCandidate.timer); garajCandidate=null; } if(dragGaraj&&GARAJ) GARAJ.position.y=0; dragGaraj=null; }
   addEventListener('pointerup',endDrag);
   addEventListener('pointercancel',endDrag);
   addEventListener('keydown',function(e){
     if(!GARAJ||Mt) return;
-    if(e.code==='KeyZ') GARAJ.rotation.y+=Math.PI/36;
-    else if(e.code==='KeyX') GARAJ.rotation.y-=Math.PI/36;
+    if(e.code==='KeyZ') GARAJ.rotation.y+=Math.PI/2;
+    else if(e.code==='KeyX') GARAJ.rotation.y-=Math.PI/2;
     else return;
     e.preventDefault();
   });
