@@ -4369,23 +4369,29 @@ function assetStep(n){
     if(rt)rt.textContent='Balya Makinesi (Özel) · '+baleCount+' balya';
   }
 }
-/* --- yükleme --- */
+/* --- yükleme: hepsi AYNI ANDA paralel indirilir + ayrıştırılır, sahneye TEK SEFERDE eklenir ---
+   Eskiden her araç biten yüklemede tek tek beliriyordu ("sonradan yükleniyor" hissi).
+   Artık hiçbiri, hepsi hazır olmadan sahneye çıkmaz; hepsi aynı karede belirir. */
 function assetFail(def,err){ console.warn('Özel asset yüklenemedi:',def.file,err); }
-AV_DEFS.forEach(def=>{
-  loadGLB(def.file).then(gltf=>{
+function assetJob(def){
+  return loadGLB(def.file).then(gltf=>{
     var rig=buildRig(def,normAsset(gltf.scene,def),(gltf.animations&&gltf.animations[0])||null);
     rig.root.userData.rig=rig;
-    iA.add(rig.root); addSpotlights(rig); assignPark(rig,-1);
-    assetVehicles[def.id]=rig;
-  }).catch(err=>assetFail(def,err));
-});
-AI_DEFS.forEach(def=>{
-  loadGLB(def.file).then(gltf=>{
-    var rig=buildRig(def,normAsset(gltf.scene,def),(gltf.animations&&gltf.animations[0])||null);
-    rig.root.userData.rig=rig;
-    iA.add(rig.root); assignPark(rig,1);
-    assetImpls[def.id]=rig;
-  }).catch(err=>assetFail(def,err));
+    return rig;
+  }).catch(err=>{ assetFail(def,err); return null; });
+}
+var _assetJobs=[];
+AV_DEFS.forEach(def=>{ _assetJobs.push(assetJob(def).then(rig=>({def:def,rig:rig,vehicle:true}))); });
+AI_DEFS.forEach(def=>{ _assetJobs.push(assetJob(def).then(rig=>({def:def,rig:rig,vehicle:false}))); });
+var assetsReady=Promise.all(_assetJobs).then(list=>{
+  var byId={};
+  list.forEach(x=>{ if(x&&x.rig)byId[x.def.id]=x; });
+  AV_DEFS.forEach(def=>{ var x=byId[def.id]; if(!x)return;
+    iA.add(x.rig.root); addSpotlights(x.rig); assignPark(x.rig,-1);
+    assetVehicles[def.id]=x.rig; });
+  AI_DEFS.forEach(def=>{ var x=byId[def.id]; if(!x)return;
+    iA.add(x.rig.root); assignPark(x.rig,1);
+    assetImpls[def.id]=x.rig; });
 });
 AI_DEFS.forEach(def=>{ gw[def.id]=def.label; });
 /* --- UI düğmeleri --- */

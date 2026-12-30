@@ -185,6 +185,7 @@ check('özel assetler yerleşik sistemlerle entegre (kamera/panel/tık/Escape/s�
     "addPivot('helezon_mafsali'",                          // helezon salınımı
     '/aks_basi|(^|_)on_mafsal/i',                           // direksiyon sadece aks başlarında
     'function wheatNear(x,z,r,cb)',                         // buğday kovası (optimizasyon)
+    'Promise.all(_assetJobs)',                              // tüm assetler tek seferde sahneye
     'front-1.15,front+0.05'                                // hasat bandı tabla ucunda
   ]) assert.ok(az.includes(s), s);
 });
