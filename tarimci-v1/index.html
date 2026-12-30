@@ -4003,6 +4003,69 @@ three/build/three.module.js:
    *)
 */
 
+
+/* ===== GARAJ: panouri_acoperis_garaj.glb — basili tutup surukleyerek tasi ===== */
+var GARAJ=null;
+(function(){
+  var dragGaraj=null;
+  function garajRecolor(root){
+    var dark=[0.05,0.13,0.24], mid=[0.22,0.42,0.68], lite=[0.88,0.92,0.95];
+    root.traverse(function(r){
+      if(!r.isMesh) return;
+      r.castShadow=true; r.receiveShadow=true;
+      r.material=r.material.clone(); r.material.vertexColors=true; r.material.roughness=.6; r.material.metalness=.15;
+      var col=r.geometry.attributes.color; if(!col) return;
+      var a=col.array;
+      for(var i=0;i<a.length;i+=3){
+        var L=.299*a[i]+.587*a[i+1]+.114*a[i+2], c1, c2, t;
+        if(L<.5){ t=L/.5; c1=dark; c2=mid; } else { t=(L-.5)/.5; c1=mid; c2=lite; }
+        a[i]=c1[0]+(c2[0]-c1[0])*t; a[i+1]=c1[1]+(c2[1]-c1[1])*t; a[i+2]=c1[2]+(c2[2]-c1[2])*t;
+      }
+      col.needsUpdate=true;
+    });
+  }
+  function groundPt(e,out){
+    jh.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+    Oh.setFromCamera(jh,LA);
+    var ray=Oh.ray; if(Math.abs(ray.direction.y)<1e-6) return null;
+    var k=-ray.origin.y/ray.direction.y;
+    return out.copy(ray.direction).multiplyScalar(k).add(ray.origin);
+  }
+  try{
+    Vh.load('garaj/panouri_acoperis_garaj.glb',function(n){
+      var root=n.scene;
+      var box=new qt().setFromObject(root,true), size=new b(); box.getSize(size);
+      if(Math.max(size.x,size.y,size.z)>100) root.scale.setScalar(.001); // model mm biriminde ise metreye cevir (1 birim = 1 m)
+      box=new qt().setFromObject(root,true);
+      var cen=new b(); box.getCenter(cen);
+      root.position.x-=cen.x; root.position.z-=cen.z; root.position.y-=box.min.y;
+      garajRecolor(root);
+      var g=new ct(); g.name='GarajPanels'; g.add(root); g.position.set(18,0,-10);
+      iA.add(g); GARAJ=g;
+    },undefined,function(err){ console.warn('Garaj modeli yuklenemedi',err); });
+  }catch(err){ console.warn('Garaj modeli yuklenemedi',err); }
+  var _gp=new b();
+  Mn.domElement.addEventListener('pointerdown',function(e){
+    if(!GARAJ||Mt||e.button!==0) return;
+    jh.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+    Oh.setFromCamera(jh,LA);
+    if(!Oh.intersectObject(GARAJ,true).length) return;
+    if(!groundPt(e,_gp)) return;
+    KA=null; // kamera kaymasin, araca tiklama sayilmasin
+    dragGaraj={dx:GARAJ.position.x-_gp.x,dz:GARAJ.position.z-_gp.z};
+    GARAJ.position.y=.15; // tasinirken hafifce kalkar
+  });
+  addEventListener('pointermove',function(e){
+    if(!dragGaraj||!GARAJ) return;
+    if(!groundPt(e,_gp)) return;
+    var x=_gp.x+dragGaraj.dx, z=_gp.z+dragGaraj.dz;
+    var s=Math.min(133,Math.max(-44,x+z)), d=Math.min(44,Math.max(-44,x-z));
+    GARAJ.position.set((s+d)/2,.15,(s-d)/2);
+  });
+  function endDrag(){ if(dragGaraj&&GARAJ) GARAJ.position.y=0; dragGaraj=null; }
+  addEventListener('pointerup',endDrag);
+  addEventListener('pointercancel',endDrag);
+})();
 </script>
 </body>
 </html>
