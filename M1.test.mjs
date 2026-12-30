@@ -178,7 +178,9 @@ check('özel assetler yerleşik sistemlerle entegre (kamera/panel/tık/Escape/s�
     'gw[def.id]=def.label',                               // rearTxt etiketi
     'var tryMove=function(yw)',                           // sınırda güvenli kayma/dönüş
     'cornersOut(rig,px,pz,ny)',                           // dönüş öncesi köşe güvenliği
-    'tl=function(){ _assetTl(); baleCount=0; };'          // sıfırlamada balya sayacı
+    'tl=function(){ _assetTl(); baleCount=0; };',          // sıfırlamada balya sayacı
+    'collectSpin(root,clip)',                              // track hedefli spinner seçimi
+    'q0i=[-q0[0],-q0[1],-q0[2],q0[3]]'                   // doğru eksen çıkarımı (q0^-1*q)
   ]) assert.ok(az.includes(s), s);
 });
 

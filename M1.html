@@ -4026,55 +4026,70 @@ function normAsset(scene,def){
   var b2=glbBox(outer),sz=b2.getSize(new b());
   return {root:outer,w:sz.x,h:sz.y,l:sz.z};
 }
-function collectSpin(root){
+function collectSpin(root,clip){
   var list=[],seen=new Set();
-  root.traverse(o=>{
-    if(seen.has(o))return;
-    var nm=o.name||'';
-    if(/donen|tekerlek|teker|rotor|tambur|helezon|silindir|kasnak|fani|disk/i.test(nm)){
-      var p=o.parent,skip=false;
-      while(p){ if(seen.has(p)){skip=true;break;} p=p.parent; }
-      if(!skip){ seen.add(o); list.push(o); }
+  var byName={};
+  root.traverse(o=>{ if(o.name&&!byName[o.name])byName[o.name]=o; });
+  if(clip&&clip.tracks){
+    for(var t of clip.tracks){
+      if(!t.name||t.name.indexOf('.quaternion')<0)continue;
+      var key=t.name.slice(0,t.name.lastIndexOf('.'));
+      var o=byName[key];
+      if(o&&!seen.has(o)&&!/mafsal|aks_basi|steer/i.test(o.name||'')){ seen.add(o); list.push(o); }
     }
-  });
+  }
+  if(!list.length){
+    root.traverse(o=>{
+      if(seen.has(o))return;
+      var nm=o.name||'';
+      if(/donen|tekerlek|teker|rotor|tambur|helezon|silindir|kasnak|fani|disk/i.test(nm)){
+        var p=o.parent,skip=false;
+        while(p){ if(seen.has(p)){skip=true;break;} p=p.parent; }
+        if(!skip){ seen.add(o); list.push(o); }
+      }
+    });
+  }
   return list;
 }
 function spinInfo(node,clip){
-  var axis=new b(1,0,0),rate=3;
-  if(!clip||!clip.tracks)return{axis,rate};
+  var axis=new b(1,0,0),rate=3,total=0;
+  if(!clip||!clip.tracks)return{axis,rate,total};
   var tr=null;
-  for(var t of clip.tracks){ if(!t.name)continue; var di=t.name.lastIndexOf('.'),key=di>0?t.name.slice(0,di):t.name; if((key===node.name||key===node.uuid||t.name.indexOf(node.name)===0)&&t.name.indexOf('.quaternion')>0){tr=t;break;} }
-  if(!tr||!tr.values||tr.values.length<8)return{axis,rate};
+  for(var t of clip.tracks){ if(!t.name)continue; var di=t.name.lastIndexOf('.'),key=di>0?t.name.slice(0,di):t.name; if((key===node.name||key===node.uuid)&&t.name.indexOf('.quaternion')>0){tr=t;break;} }
+  if(!tr||!tr.values||tr.values.length<8)return{axis,rate,total};
   var vs=tr.values,ts=tr.times,dur=clip.duration||ts[ts.length-1]||1;
-  var total=0,prev=null,midQ=null;
+  var q0=[vs[0],vs[1],vs[2],vs[3]],q0i=[-q0[0],-q0[1],-q0[2],q0[3]];
+  var prev=null,best=null,bestLen=0,first=null;
   for(var i=0;i<vs.length;i+=4){
     var q=[vs[i],vs[i+1],vs[i+2],vs[i+3]];
     if(prev){ var dot=Math.min(1,Math.abs(q[0]*prev[0]+q[1]*prev[1]+q[2]*prev[2]+q[3]*prev[3])); total+=2*Math.acos(dot); }
-    if(!midQ&&ts[i/4]>=dur/2)midQ=q;
     prev=q;
+    var rx=q0i[3]*q[0]+q0i[0]*q[3]+q0i[1]*q[2]-q0i[2]*q[1];
+    var ry=q0i[3]*q[1]-q0i[0]*q[2]+q0i[1]*q[3]+q0i[2]*q[0];
+    var rz=q0i[3]*q[2]+q0i[0]*q[1]-q0i[1]*q[0]+q0i[2]*q[3];
+    var len=Math.hypot(rx,ry,rz);
+    if(!first&&len>0.001)first=[rx,ry,rz];
+    if(len>bestLen){bestLen=len;best=[rx,ry,rz];}
   }
-  if(midQ&&dur>0){
-    var q0=[vs[0],vs[1],vs[2],vs[3]];
-    var x=midQ[0],y=midQ[1],z=midQ[2],w=midQ[3];
-    var dx=w*(-q0[0])+x*q0[3]+y*q0[2]-z*q0[1];
-    var dy=w*(-q0[1])-x*q0[2]+y*q0[3]+z*q0[0];
-    var dz=w*(-q0[2])+x*q0[1]-y*q0[3]+z*q0[0];
-    var len=Math.hypot(dx,dy,dz);
-    if(len>0.2)axis.set(dx/len,dy/len,dz/len);
-    rate=Math.max(0.6,Math.min(30,total/dur));
+  if(best&&bestLen>0.05&&dur>0){
+    var ax=best[0]/bestLen,ay=best[1]/bestLen,az=best[2]/bestLen;
+    if(first&&(ax*first[0]+ay*first[1]+az*first[2])<0){ax=-ax;ay=-ay;az=-az;}
+    axis.set(ax,ay,az);
+    rate=Math.max(0.2,total/dur);
   }
-  return{axis,rate};
+  return{axis,rate,total};
 }
 function buildRig(def,norm,clip){
   var root=norm.root;
   root.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; }});
-  var spins=collectSpin(root).map(o=>{
+  var spins=collectSpin(root,clip).map(o=>{
     var inf=spinInfo(o,clip);
-    var roll=/teker/i.test(o.name||'');
+    var roll=/teker|wheel/i.test(o.name||'');
+    if(!roll){ var p=o.parent; while(p&&!roll){ if(/teker|wheel/i.test(p.name||''))roll=true; p=p.parent; } }
     var r=0.3;
     if(roll){ var sz=glbBox(o).getSize(new b()); r=Math.max(0.08,(sz.y||sz.z)/2); }
-    return{o,axis:inf.axis,rate:inf.rate,roll,r};
-  });
+    return{o,axis:inf.axis,rate:inf.rate,roll,r,total:inf.total};
+  }).filter(s2=>!clip||s2.total>=4);
   var steers=[];
   root.traverse(o=>{ if(/mafsal|aks_basi|steer/i.test(o.name||''))steers.push({o,y:o.rotation.y}); });
   var header=null;
