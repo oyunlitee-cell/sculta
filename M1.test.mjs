@@ -145,7 +145,7 @@ const AV = defsIn(html.slice(html.indexOf('var AV_DEFS'), html.indexOf('var AI_D
 const AI = defsIn(html.slice(html.indexOf('var AI_DEFS'), html.indexOf('Object.assign(gw')));
 
 check('özel asset GLB dosyaları var ve metre ölçeğinde', () => {
-  const expectH = { tahil: 4.0, misir: 4.0, pamuk: 4.2, silaj: 4.1 };
+  const expectH = { tahil: 2.30, misir: 2.45, pamuk: 3.08, silaj: 3.49 }; // yerleşik biçerdöver boyu 5.94m'ye ölçekli
   for (const [id, d] of Object.entries(AV)) {
     const buf = fs.readFileSync(new URL('./m1-assets/' + d.file, import.meta.url));
     assert.equal(buf.subarray(0, 4).toString(), 'glTF', d.file);
@@ -183,7 +183,9 @@ check('özel assetler yerleşik sistemlerle entegre (kamera/panel/tık/Escape/s�
     'q0i=[-q0[0],-q0[1],-q0[2],q0[3]]',                   // doğru eksen çıkarımı (q0^-1*q)
     "addPivot('tabla_mafsali'",                            // üretici poz mafsalları
     "addPivot('helezon_mafsali'",                          // helezon salınımı
-    '/aks_basi|(^|_)on_mafsal/i'                           // direksiyon sadece aks başlarında
+    '/aks_basi|(^|_)on_mafsal/i',                           // direksiyon sadece aks başlarında
+    'function wheatNear(x,z,r,cb)',                         // buğday kovası (optimizasyon)
+    'front-1.15,front+0.05'                                // hasat bandı tabla ucunda
   ]) assert.ok(az.includes(s), s);
 });
 

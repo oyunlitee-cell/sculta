@@ -3996,10 +3996,10 @@ addEventListener("keydown",e=>{ if(e.repeat||e.ctrlKey||e.metaKey) return; e.cod
 
 /* ===== ÖZEL ASSETLER: GLB araçlar + arka aletler (gerçek metre) ===== */
 var AV_DEFS=[
- {id:'tahil',file:'agronova-bicerdover-tahil.glb',label:'Biçerdöver (Tahıl)',kind:'harvest',yaw:-Math.PI/2,s:0.856,workW:8.0},
- {id:'misir',file:'agronova-bicerdover-misir.glb',label:'Biçerdöver (Mısır)',kind:'harvest',yaw:-Math.PI/2,s:0.816,workW:5.17},
- {id:'pamuk',file:'agronova-pamuk-toplayici.glb',label:'Pamuk Toplayıcı',kind:'harvest',yaw:-Math.PI/2,s:0.8,workW:3.86},
- {id:'silaj',file:'agronova-silaj-makinesi.glb',label:'Silaj Makinesi',kind:'harvest',yaw:-Math.PI/2,s:0.747,workW:5.77},
+ {id:'tahil',file:'agronova-bicerdover-tahil.glb',label:'Biçerdöver (Tahıl)',kind:'harvest',yaw:-Math.PI/2,s:0.4925,workW:4.6},
+ {id:'misir',file:'agronova-bicerdover-misir.glb',label:'Biçerdöver (Mısır)',kind:'harvest',yaw:-Math.PI/2,s:0.4987,workW:3.16},
+ {id:'pamuk',file:'agronova-pamuk-toplayici.glb',label:'Pamuk Toplayıcı',kind:'harvest',yaw:-Math.PI/2,s:0.5864,workW:2.83},
+ {id:'silaj',file:'agronova-silaj-makinesi.glb',label:'Silaj Makinesi',kind:'harvest',yaw:-Math.PI/2,s:0.636,workW:4.91},
  {id:'traktorA',file:'traktor.glb',label:'Traktör (Özel)',kind:'tractor',yaw:0,s:1.387,workW:0}
 ];
 var AI_DEFS=[
@@ -4174,6 +4174,23 @@ function activateAssetVehicle(id){
   Wn.x=r.root.position.x; Wn.z=r.root.position.z;
   syncAssetUI(r);
 }
+var _wheatBucket=null,_wbSig='';
+function wheatBucket(){
+  var sig=Hs.length+'|',n=Math.min(Hs.length,32);
+  for(var i=0;i<n;i++)sig+=Hs[i].x.toFixed(1)+','+Hs[i].z.toFixed(1)+';';
+  if(_wheatBucket&&_wbSig===sig)return _wheatBucket;
+  var m=new Map();
+  for(var i=0;i<Hs.length;i++){ var c=Hs[i],k=Math.floor(c.x/2)+'|'+Math.floor(c.z/2); var a=m.get(k); if(!a){a=[];m.set(k,a);} a.push(i); }
+  _wheatBucket=m; _wbSig=sig; return m;
+}
+function wheatNear(x,z,r,cb){
+  var m=wheatBucket(),r2=r+1;
+  for(var gx=Math.floor((x-r2)/2);gx<=Math.floor((x+r2)/2);gx++)
+  for(var gz=Math.floor((z-r2)/2);gz<=Math.floor((z+r2)/2);gz++){
+    var a=m.get(gx+'|'+gz); if(!a)continue;
+    for(var j=0;j<a.length;j++){ var idx=a[j],c=Hs[idx]; if(Math.abs(c.x-x)<=r2&&Math.abs(c.z-z)<=r2)cb(c,idx); }
+  }
+}
 function implSoil(rig){
   var mode=rig.def.mode,hw=rig.def.workW,hl=rig.l/2;
   rig.root.updateMatrixWorld(true);
@@ -4189,7 +4206,7 @@ function implSoil(rig){
     }
   }
   if(mode==='plow'||mode==='till'||mode==='baler'){
-    Hs.forEach((c,idx)=>{
+    wheatNear(o.x,o.z,R,(c,idx)=>{
       if(mode==='baler'){ if(c.cut&&!c.plowed&&hit(c.x,c.z)){ c.plowed=true; Vc(idx); baleCount++; wheat=true; } }
       else if(mode==='plow'){ if(!c.plowed&&hit(c.x,c.z)){ c.cut=true; c.plowed=true; Vc(idx); wheat=true; } }
       else if(c.cut&&!c.plowed&&hit(c.x,c.z)){ c.plowed=true; Vc(idx); wheat=true; }
@@ -4229,15 +4246,15 @@ function harvestWork(rig){
   var cx=rig.root.position.x+Math.sin(rig.root.rotation.y)*(front+0.6);
   var cz=rig.root.position.z+Math.cos(rig.root.rotation.y)*(front+0.6);
   var R=hw/2+1.2,done=false;
-  Hs.forEach((c,idx)=>{
+  wheatNear(rig.root.position.x,rig.root.position.z,Math.hypot(hw/2,front+0.1)+0.6,(c,idx)=>{
     if(c.cut||F.tank>=pn)return;
-    if(inRigRect(rig,c.x,c.z,hw,front-0.3,front+1.5)){ c.cut=true; F.tank++; F.straw=Math.min(F.straw+1,60); Vc(idx); done=true; }
+    if(inRigRect(rig,c.x,c.z,hw,front-1.15,front+0.05)){ c.cut=true; F.tank++; F.straw=Math.min(F.straw+1,60); Vc(idx); done=true; }
   });
   for(let i=Math.max(0,Math.floor((cx-R+47)/0.25));i<=Math.min(pA-1,Math.floor((cx+R+47)/0.25))&&F.tank<pn;i++)
   for(let j=Math.max(0,Math.floor((cz-R+47)/0.25));j<=Math.min(pA-1,Math.floor((cz+R+47)/0.25))&&F.tank<pn;j++){
     var D=i+j*pA; if(gn[D]!==1||js-Gs[D]<30)continue;
     var x=YA[D*2],z=YA[D*2+1];
-    if(!mapBlocked(x,z)&&inRigRect(rig,x,z,hw,front-0.3,front+1.5)){ gn[D]=2; F.tank++; F.straw=Math.min(F.straw+1,60); ts(D); done=true; }
+    if(!mapBlocked(x,z)&&inRigRect(rig,x,z,hw,front-1.15,front+0.05)){ gn[D]=2; F.tank++; F.straw=Math.min(F.straw+1,60); ts(D); done=true; }
   }
   done&&(En.instanceMatrix.needsUpdate=true,zt.instanceMatrix.needsUpdate=true,zt.instanceColor.needsUpdate=true);
 }
@@ -4280,7 +4297,7 @@ function assetStep(n){
         else if(pv.kind==='yrot'){ pv.o.rotation.y=pv.base+pv.amp*rig.pipeT; if(pv.child)pv.child.rotation.z=pv.childBase+pv.childAmp*rig.pipeT; }
         else if(pv.kind==='ypos'){ pv.o.position.y=pv.base+pv.amp*liftAmt; }
       }
-      var working=rig.def.kind==='harvest'&&F.header&&F.thresher&&Math.abs(rig.speed)>0.05;
+      var working=rig.def.kind==='harvest'&&F.header&&F.thresher&&rig.headerT>0.9&&Math.abs(rig.speed)>0.05;
       if(working)harvestWork(rig);
       if(rig.def.kind==='harvest'&&F.unload&&F.tank>0){
         var gx=rig.root.position.x+Math.cos(rig.root.rotation.y)*(rig.w/2+0.4);
@@ -4292,7 +4309,7 @@ function assetStep(n){
         if(F.tank<=0||F.trailer>=Ns)F.unload=false;
       }
       var vt=document.getElementById('vehTxt');
-      if(vt)vt.textContent=rig.def.label+(rig.def.kind==='harvest'?(' · Depo %'+Math.round(F.tank/pn*100)):'');
+      if(vt){ var vtxt=rig.def.label+(rig.def.kind==='harvest'?(' · Depo %'+Math.round(F.tank/pn*100)):''); if(vtxt!==rig._vtCache){ rig._vtCache=vtxt; vt.textContent=vtxt; } }
     }
     /* dönen parçalar */
     var ptoOn=false;
