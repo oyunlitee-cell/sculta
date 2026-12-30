@@ -4305,8 +4305,8 @@ var YAPI_LIST=[{id:'tas-firin',ad:'Taş Fırın',hx:1.44,hz:1.22,h:3.42},{id:'ci
     }catch(err){ console.warn('Yapi yuklenemedi',id,err); }
   }
   function yMeta(id){ for(var i=0;i<YAPI_LIST.length;i++) if(YAPI_LIST[i].id===id) return YAPI_LIST[i]; return null; }
-  function yFindSpot(g){
-    var ci=Math.round((28-YO)/YT-0.5), cj=Math.round((-12-YO)/YT-0.5);
+  function yFindSpotAt(g,px,pz){
+    var ci=Math.round((px-YO)/YT-0.5), cj=Math.round((pz-YO)/YT-0.5);
     for(var r=0;r<90;r++){
       for(var dj=-r;dj<=r;dj++) for(var di=-r;di<=r;di++){
         if(Math.max(Math.abs(di),Math.abs(dj))!==r) continue;
@@ -4316,6 +4316,20 @@ var YAPI_LIST=[{id:'tas-firin',ad:'Taş Fırın',hx:1.44,hz:1.22,h:3.42},{id:'ci
       }
     }
     return [YO+(ci+.5)*YT,YO+(cj+.5)*YT];
+  }
+  function yFindSpot(g){ return yFindSpotAt(g,28,-12); }
+  function yPlaceInitial(){
+    YAPI_LIST.forEach(function(mt,idx){
+      yLoadTpl(mt.id,function(tpl){
+        var g=new ct(); g.name='Yapi_'+mt.id;
+        var inner=tpl.root.clone(true); g.add(inner);
+        g.userData={id:mt.id,hx:mt.hx,hz:mt.hz,h:mt.h};
+        var pos=yFindSpotAt(g,30+(idx%5)*7,-26+Math.floor(idx/5)*7);
+        g.position.set(pos[0],0,pos[1]);
+        iA.add(g); placed.push(g);
+        yStartAnim(g,tpl,inner);
+      });
+    });
   }
   function ySpawn(id){
     var mt=yMeta(id); if(!mt) return;
@@ -4461,11 +4475,12 @@ var YAPI_LIST=[{id:'tas-firin',ad:'Taş Fırın',hx:1.44,hz:1.22,h:3.42},{id:'ci
     if(!playersY.length) return;
     for(var i=0;i<playersY.length;i++){
       var pl=playersY[i];
-      var tt=(t/1000+pl.off)%pl.dur;
+      var tt=(t/1000*0.5+pl.off)%pl.dur; // yapi animasyonlari yari hizda
       for(var j=0;j<pl.binds.length;j++) ySample(pl.binds[j],tt);
     }
   }
   requestAnimationFrame(loopY);
+  yPlaceInitial();
   globalThis.__yapiTest={
     spawn:function(id){ ySpawn(id); },
     rot:function(){ if(active){ active.rotation.y+=Math.PI/2; yFootUpdate(); } },
