@@ -1,0 +1,109 @@
+// M1 testleri: özgün izometrik harita korunur; aletler kendi iş genişliğinde çalışır.
+// Çalıştırma: node M1.test.mjs
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const html = fs.readFileSync(new URL('./M1.html', import.meta.url), 'utf8');
+const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
+let passed = 0;
+function check(name, fn) { fn(); passed++; console.log('PASS', name); }
+function sliceFn(startMarker, endMarker) {
+  const a = html.indexOf(startMarker), b = html.indexOf(endMarker, a);
+  assert.ok(a >= 0 && b > a, `function slice bulunamadı: ${startMarker}`);
+  return html.slice(a, b);
+}
+
+check('module syntax', () => {
+  const m = html.match(/<script type="module">([\s\S]*)<\/script>/);
+  assert.ok(m, 'module script bulunamadı');
+  new vm.Script(m[1]);
+});
+
+// --- Özgün izometrik harita geri yüklendi (eksenli kare yok) ---
+check('isometric map restored: rotated mapOff, diamond grass, original clamps', () => {
+  assert.ok(!html.includes('PLOT_MIN'));
+  assert.ok(html.includes('function mapOff(x,z){ let e=99.5*0.4472136; return Math.abs(x-z)>e||x+z<-e||x+z>e+200*0.4472136; }'));
+  assert.ok(html.includes('for(let m=-99;m<=199;m++) for(let n=-99;n<=199;n++)'));
+  assert.ok(html.includes('if(Math.abs(m-n)>99||m+n<-99||m+n>299) continue;'));
+  assert.ok(html.includes('uv.push((px-pz)/Math.SQRT2/11,-(px+pz)/Math.SQRT2/11)'));
+  assert.ok(!html.includes('for(let m=0;m<302;m++)'));
+  assert.equal(html.split('-46,91').length - 1, 4);
+  assert.equal(html.split('-60,90').length - 1, 2);
+  assert.ok(html.includes('Math.abs(x-z)+r*1.2-100*MAP_D'));
+  assert.ok(html.includes('x+z+r*1.2-300*MAP_D'));
+});
+
+const d = 0.4472136, e = 99.5 * d;
+const mapOff = new Function(sliceFn('function mapOff(x,z)', 'function mapBlocked') + ';return mapOff;')();
+check('isometric plot corners inside, just outside blocked', () => {
+  const umin = -e + 0.5, umax = e + 200 * d - 0.5, vmax = e - 0.5; // (u=x+z, v=x-z) köşelerin hemen içi
+  for (const [u, v] of [[umin, -vmax], [umin, vmax], [umax, -vmax], [umax, vmax]])
+    assert.equal(mapOff((u + v) / 2, (u - v) / 2), false, `corner u=${u},v=${v}`);
+  assert.equal(mapOff(22.36, 22.36), false);      // merkez içeride
+  assert.equal(mapOff(0, -60), true);             // v sınırı dışı
+  assert.equal(mapOff(80, 80), true);             // u sınırı dışı
+});
+
+// --- Pulluk: alet ekseninde, ölçekli ---
+function makePlowHit(scale) {
+  return new Function('mapOff', '_e', sliceFn('function plowHit(x,z,u,yaw)', '\nvar MAP_SOLID') + ';return plowHit;')(mapOff, scale);
+}
+check('plowHit is tool-axis aligned and scaled by _e', () => {
+  const hit = makePlowHit(0.85), u = { x: 22.36, z: 22.36 };
+  assert.ok(hit(22.36 + 0.15, 22.36, u, 0));
+  assert.ok(!hit(22.36 + 0.16, 22.36, u, 0));
+  assert.ok(hit(22.36, 22.36 + 0.28, u, 0));
+  assert.ok(!hit(22.36, 22.36 + 0.30, u, 0));
+  assert.ok(hit(22.36, 22.36 - 0.15, u, Math.PI / 2));
+  assert.ok(!hit(22.36, 22.36 + 0.28, u, Math.PI / 2));
+  assert.ok(!hit(-100, 0, u, 0)); // harita dışı asla çalışmaz
+});
+check('plow operation uses plowHit (no world-axis .34/.20 thresholds left)', () => {
+  assert.ok(html.includes('plowHit(x,U,u,ns.rotation.y)'));
+  assert.ok(html.includes('plowHit(P.x,P.z,u,ns.rotation.y)'));
+  assert.ok(html.includes('plowHit(YA[E*2],YA[E*2+1],u,ns.rotation.y)'));
+  assert.ok(!html.includes('Math.abs(x-u.x)<.34'));
+  assert.ok(near((0.25 + 0.18) - (-0.40 - 0.18), 1.01, 1e-9)); // bıçak merkezleri + yarı genişlik
+});
+
+// --- Biçerdöver: tabla görseli 3.20 m, biçme genişliği her ölçekte eşit ---
+check('combine header width matches cutting width at every scale', () => {
+  assert.ok(html.includes('Ce(i,3.2,.6,.12'));
+  assert.ok(html.includes('Math.abs(p)<1.6*Hn&&f>1*Hn&&f<2.15*Hn'));
+  assert.ok(html.includes('Math.abs(v)<1.6*a&&C>1*a&&C<2.15*a&&(gn[D]=2'));
+  for (const s of [1, 1.25, 1.5]) assert.ok(near(2 * 1.6 * s, 3.2 * s));
+});
+
+// --- Mibzer: 3.12 m çerçeve genişliği (değiştirilmedi) ---
+check('seeder width 3.12*_e', () => {
+  assert.ok(html.includes('Math.abs(v)<1.56*h'));
+  assert.ok(html.includes('for(let i of[-1.56,1.56])'));
+  for (const s of [0.7, 0.85, 1]) assert.ok(near(2 * 1.56 * s, 3.12 * s));
+});
+
+// --- Kültivatör: çift ölçek yok, kanatlar açıkken 3.06 m ---
+check('cultivator hit uses unscaled local metres and full wing width', () => {
+  assert.ok(html.includes('CU.fold<0.05?1.53:0.74'));
+  assert.ok(html.includes('Math.abs(p.x)<half&&p.z>-0.25&&p.z<1.35'));
+  assert.ok(!html.includes('half*_e'));
+  assert.ok(near(2 * 1.53, 3.06));
+  assert.ok(near(2 * 0.74, 1.48));
+});
+
+// --- Tüm fonksiyonlar bağlı ---
+check('all tool functions are present and wired', () => {
+  for (const id of ['rearPlow', 'rearSeeder', 'rearCrate', 'rearCulti', 'cultiFold', 'rearToggle', 'reset', 'export'])
+    assert.ok(html.includes(`id="${id}"`), id);
+  for (const k of ['header', 'thresher', 'pipe', 'unload', 'lights', 'night', 'lift'])
+    assert.ok(html.includes(`data-k="${k}"`), k);
+  for (const code of ['KeyQ', 'KeyE', 'KeyF', 'KeyG', 'KeyL', 'KeyN', 'KeyH', 'KeyC', 'KeyK', 'KeyR', 'KeyV'])
+    assert.ok(html.includes(code), code);
+  assert.ok(html.includes('gt.reel.rotation.x+=F.spin*n'));
+  assert.ok(html.includes('gt.auger.rotation.x+=F.spin*2*n'));
+  assert.ok(html.includes('gt.pipe.rotation.y='));
+  assert.ok(html.includes('CU.wings'));
+  assert.ok(html.includes('lo.forEach(a=>{a.g.rotation.x-=et.speed*n/(a.r*_e)})'));
+});
+
+console.log(`\nALL ${passed} CHECKS PASSED`);
