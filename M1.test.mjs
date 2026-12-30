@@ -168,4 +168,18 @@ check('özel asset fonksiyonları oyuna bağlı', () => {
     assert.ok(html.includes(s), s);
 });
 
+check('özel assetler yerleşik sistemlerle entegre (kamera/panel/tık/Escape/sınır)', () => {
+  const az = html.slice(html.indexOf('/* ===== ÖZEL ASSETLER'));
+  for (const s of [
+    'function syncAssetUI(r)', 'syncAssetUI(r)',          // panel senkronu
+    'Wn.x=rig.root.position.x',                           // kamera takibi
+    "e.code==='Escape'&&assetActive",                     // Escape çıkışı
+    'assetActive=null; Po();',                            // yerleşik araca tıklayınca bırak
+    'gw[def.id]=def.label',                               // rearTxt etiketi
+    'var tryMove=function(yw)',                           // sınırda güvenli kayma/dönüş
+    'cornersOut(rig,px,pz,ny)',                           // dönüş öncesi köşe güvenliği
+    'tl=function(){ _assetTl(); baleCount=0; };'          // sıfırlamada balya sayacı
+  ]) assert.ok(az.includes(s), s);
+});
+
 console.log(`\nALL ${passed} CHECKS PASSED`);

@@ -4129,10 +4129,19 @@ function cornersOut(rig,x,z,yaw){
   }
   return false;
 }
+function syncAssetUI(r){
+  var vt=document.getElementById('vehTxt'); if(vt)vt.textContent=r.def.label;
+  var isTr=r.def.kind==='tractor';
+  document.querySelectorAll('.only-combine').forEach(t=>{ t.style.display=isTr?'none':''; });
+  document.querySelectorAll('.only-tractor').forEach(t=>{ t.style.display=isTr?'':'none'; });
+  var fh=document.getElementById('freeHint'); if(fh)fh.style.display='none';
+}
 function activateAssetVehicle(id){
   var r=assetVehicles[id]; if(!r)return;
   assetActive=id; Mt=false;
   Wt.x=r.root.position.x; Wt.z=r.root.position.z;
+  Wn.x=r.root.position.x; Wn.z=r.root.position.z;
+  syncAssetUI(r);
 }
 function implSoil(rig){
   var mode=rig.def.mode,hw=rig.def.workW,hl=rig.l/2;
@@ -4216,13 +4225,22 @@ function assetStep(n){
       rig.steer=UA(rig.steer,I*(rig.def.kind==='tractor'?0.5:0.6),n*3);
       var px=rig.root.position.x,pz=rig.root.position.z,py=rig.root.rotation.y;
       var wb=Math.max(1.2,rig.l*0.45);
-      rig.root.rotation.y+=rig.speed/wb*Math.tan(rig.steer)*n;
-      rig.root.position.x+=Math.sin(rig.root.rotation.y)*rig.speed*n;
-      rig.root.position.z+=Math.cos(rig.root.rotation.y)*rig.speed*n;
-      if(cornersOut(rig,rig.root.position.x,rig.root.position.z,rig.root.rotation.y)){
-        rig.root.position.x=px; rig.root.position.z=pz; rig.root.rotation.y=py; rig.speed=0;
-      }
+      var ny=py+rig.speed/wb*Math.tan(rig.steer)*n;
+      var tryMove=function(yw){
+        var nx=px+Math.sin(yw)*rig.speed*n,nz=pz+Math.cos(yw)*rig.speed*n;
+        if(!cornersOut(rig,nx,nz,yw)){ rig.root.position.x=nx; rig.root.position.z=nz; rig.root.rotation.y=yw; return 1; }
+        if(!cornersOut(rig,nx,pz,yw)){ rig.root.position.x=nx; rig.root.rotation.y=yw; return 2; }
+        if(!cornersOut(rig,px,nz,yw)){ rig.root.position.z=nz; rig.root.rotation.y=yw; return 2; }
+        return 0;
+      };
+      var mv=tryMove(ny);
+      if(!mv)mv=tryMove(py);
+      if(!mv){
+        if(!cornersOut(rig,px,pz,ny)){ rig.root.rotation.y=ny; rig.speed*=0.3; }
+        else rig.speed=0;
+      }else if(mv===2)rig.speed*=0.3;
       Wt.x=rig.root.position.x; Wt.z=rig.root.position.z;
+      Wn.x=rig.root.position.x; Wn.z=rig.root.position.z;
       rig.headerT=UA(rig.headerT,F.header?1:0,n*1.2);
       if(rig.header)rig.header.o.rotation.x=rig.header.x-0.32*(1-rig.headerT);
       var working=rig.def.kind==='harvest'&&F.header&&F.thresher&&Math.abs(rig.speed)>0.05;
@@ -4306,6 +4324,7 @@ AI_DEFS.forEach(def=>{
     assetImpls[def.id]=rig;
   }).catch(err=>assetFail(def,err));
 });
+AI_DEFS.forEach(def=>{ gw[def.id]=def.label; });
 /* --- UI düğmeleri --- */
 (function(){
   var ui=document.getElementById('ui'); if(!ui)return;
@@ -4327,7 +4346,14 @@ setInterval(()=>{
 },800);
 /* --- Tab: araç turu (özel araçlar dahil) --- */
 addEventListener('keydown',e=>{
-  if(e.code!=='Tab'||e.repeat)return;
+  if(e.repeat)return;
+  if(e.code==='Escape'&&assetActive){
+    e.preventDefault(); e.stopImmediatePropagation();
+    var r=assetVehicles[assetActive]; assetActive=null; Mt=false;
+    if(r){ Wt.x=r.root.position.x; Wt.z=r.root.position.z; }
+    Po(); return;
+  }
+  if(e.code!=='Tab')return;
   var roster=['combine','tractor'];
   AV_DEFS.forEach(d=>{ if(assetVehicles[d.id])roster.push(d.id); });
   var cur=assetActive||Gt;
@@ -4354,12 +4380,20 @@ addEventListener('keydown',e=>{
     jh.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
     Oh.setFromCamera(jh,LA);
     var hits=Oh.intersectObjects(roots,true);
-    if(!hits.length)return;
-    var o=hits[0].object;
-    while(o&&!o.userData.rig)o=o.parent;
-    if(o&&o.userData.rig)activateAssetVehicle(o.userData.rig.def.id);
+    if(hits.length){
+      var o=hits[0].object;
+      while(o&&!o.userData.rig)o=o.parent;
+      if(o&&o.userData.rig){ activateAssetVehicle(o.userData.rig.def.id); return; }
+    }
+    if(assetActive){
+      var broots=[gt.root]; if(Ke)broots.push(Ke);
+      if(Oh.intersectObjects(broots,true).length){ assetActive=null; Po(); }
+    }
   });
 })();
+/* --- sıfırlama (KeyR/tl) balya sayacını da sıfırlasın --- */
+var _assetTl=tl;
+tl=function(){ _assetTl(); baleCount=0; };
 
 })();
 /*! Bundled license information:
