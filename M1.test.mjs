@@ -106,4 +106,66 @@ check('all tool functions are present and wired', () => {
   assert.ok(html.includes('lo.forEach(a=>{a.g.rotation.x-=et.speed*n/(a.r*_e)})'));
 });
 
+// --- Özel assetler: dosyalar var, metre ölçeği doğru, iş genişlikleri ---
+function glbSize(buf) {
+  const ln = buf.readUInt32LE(12); const js = JSON.parse(buf.subarray(20, 20 + ln).toString());
+  const mul = (A, B) => { const C = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += A[k * 4 + r] * B[c * 4 + k]; C[c * 4 + r] = s; } return C; };
+  const comp = n => {
+    if (n.matrix) return n.matrix;
+    const t = n.translation || [0, 0, 0], q = n.rotation || [0, 0, 0, 1], sc = n.scale || [1, 1, 1];
+    const [x, y, z, w] = q;
+    const R = [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0, 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0, 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0, 0, 0, 0, 1];
+    const M = new Array(16).fill(0);
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) M[c * 4 + r] = R[c * 4 + r] * sc[c];
+    M[12] = t[0]; M[13] = t[1]; M[14] = t[2]; M[15] = 1; return M;
+  };
+  const apply = (M, p) => [M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14]];
+  const world = {};
+  const trav = (i, P) => { const M = mul(P, comp(js.nodes[i])); world[i] = M; (js.nodes[i].children || []).forEach(c => trav(c, M)); };
+  js.scenes[js.scene || 0].nodes.forEach(r => trav(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+  const mn = [1e18, 1e18, 1e18], mx = [-1e18, -1e18, -1e18];
+  js.nodes.forEach((n, i) => {
+    if (n.mesh == null) return;
+    for (const pr of js.meshes[n.mesh].primitives) {
+      const a = js.accessors[pr.attributes.POSITION];
+      for (const x of [a.min[0], a.max[0]]) for (const y of [a.min[1], a.max[1]]) for (const z of [a.min[2], a.max[2]]) {
+        const p = apply(world[i], [x, y, z]);
+        for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
+      }
+    }
+  });
+  return [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]];
+}
+function defsIn(txt) {
+  const out = {}; const re = /\{id:'([^']+)',file:'([^']+)'[^}]*?s:([0-9.]+)(?:,workW:([0-9.]+))?/g; let m;
+  while ((m = re.exec(txt))) out[m[1]] = { file: m[2], s: parseFloat(m[3]), workW: m[4] ? parseFloat(m[4]) : 0 };
+  return out;
+}
+const AV = defsIn(html.slice(html.indexOf('var AV_DEFS'), html.indexOf('var AI_DEFS')));
+const AI = defsIn(html.slice(html.indexOf('var AI_DEFS'), html.indexOf('Object.assign(gw')));
+
+check('özel asset GLB dosyaları var ve metre ölçeğinde', () => {
+  const expectH = { tahil: 4.0, misir: 4.0, pamuk: 4.2, silaj: 4.1 };
+  for (const [id, d] of Object.entries(AV)) {
+    const buf = fs.readFileSync(new URL('./m1-assets/' + d.file, import.meta.url));
+    assert.equal(buf.subarray(0, 4).toString(), 'glTF', d.file);
+    const sz = glbSize(buf).map(v => v * d.s);
+    if (expectH[id]) assert.ok(Math.abs(sz[1] - expectH[id]) < 0.12, `${id} yükseklik ${sz[1]}`);
+    if (id === 'traktorA') assert.ok(Math.abs(sz[0] - 2.30) < 0.08, `traktor genişlik ${sz[0]}`);
+    if (d.workW > 0) assert.ok(Math.abs(sz[2] - d.workW) < 0.15, `${id} tabla ${sz[2]} != ${d.workW}`);
+  }
+  const expW = { pullukA: 2.05, mibzerA: 3.63, kultivatorA: 3.21, dipkazan: 4.49, diskaro: 2.49, rotovator: 2.97, gubre: 2.34, ilac: 12.18, baler: 2.90 };
+  for (const [id, d] of Object.entries(AI)) {
+    const buf = fs.readFileSync(new URL('./m1-assets/' + d.file, import.meta.url));
+    assert.equal(buf.subarray(0, 4).toString(), 'glTF', d.file);
+    const raw = glbSize(buf); const wdt = (id === 'baler' ? raw[2] : raw[0]) * d.s;
+    assert.ok(Math.abs(wdt - expW[id]) < 0.09, `${id} genişlik ${wdt} != ${expW[id]}`);
+    if (id !== 'gubre') assert.ok(d.workW <= wdt + 0.01, `${id} iş genişliği alet genişliğini aşıyor`);
+  }
+});
+check('özel asset fonksiyonları oyuna bağlı', () => {
+  for (const s of ['assetStep(n)', 'implSoil(ir)', 'harvestWork(rig)', 'activateAssetVehicle', "fetch('m1-assets/'", 'assignPark'])
+    assert.ok(html.includes(s), s);
+});
+
 console.log(`\nALL ${passed} CHECKS PASSED`);
