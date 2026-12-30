@@ -4007,9 +4007,9 @@ var GARAJ=null;
       // parcanin yuksekligine gore rol: duvar (krem) / ara kat (ahsap) / cati (arduvaz) / mahya (koyu)
       var bb=new qt().setFromObject(r,true), cen=new b(); bb.getCenter(cen);
       var base;
-      if(cen.y>4.4) base=[0.23,0.32,0.41];
-      else if(cen.y>3.4) base=[0.36,0.48,0.60];
-      else if(cen.y>2.2) base=[0.55,0.40,0.26];
+      if(cen.y>5.28) base=[0.23,0.32,0.41];
+      else if(cen.y>4.08) base=[0.36,0.48,0.60];
+      else if(cen.y>2.64) base=[0.55,0.40,0.26];
       else base=[0.92,0.85,0.70];
       var a=col.array, step=col.itemSize||3, mn=1e9, mx=-1e9, i, L;
       for(i=0;i<a.length;i+=step){ L=.299*a[i]+.587*a[i+1]+.114*a[i+2]; if(L<mn)mn=L; if(L>mx)mx=L; }
@@ -4033,7 +4033,7 @@ var GARAJ=null;
     Vh.parse(mapBytes(GARAJ_GLB),'',function(n){
       var root=n.scene;
       var box=new qt().setFromObject(root,true), size=new b(); box.getSize(size);
-      if(Math.max(size.x,size.y,size.z)>100) root.scale.setScalar(.001); // model mm biriminde ise metreye cevir (1 birim = 1 m)
+      if(Math.max(size.x,size.y,size.z)>100) root.scale.setScalar(.0012); // model mm biriminde: metreye cevir + %20 buyut (1 birim = 1 m)
       box=new qt().setFromObject(root,true);
       var cen=new b(); box.getCenter(cen);
       root.position.x-=cen.x; root.position.z-=cen.z; root.position.y-=box.min.y;
@@ -4045,12 +4045,12 @@ var GARAJ=null;
   var _gp=new b();
   var GARAJ_T=0.4472136, GARAJ_O=-45.39218;
   var garajMode=false, garajOrig=null, garajValid=true, garajTimer=null;
-  // kapladigi karolarin vurgusu (yesil = uygun, kirmizi = cakisma)
-  var footMat=jt('GarajFoot',0x37d67a); footMat.transparent=true; footMat.opacity=.6; footMat.depthWrite=false;
+  // kapladigi karolarin vurgusu (kirmizi; koyu kirmizi = cakisma)
+  var footMat=jt('GarajFoot',0xe5392d); footMat.transparent=true; footMat.opacity=.65; footMat.depthWrite=false;
   var foot=new ln(new Ot(1,1,1),footMat,600); foot.frustumCulled=false; foot.renderOrder=6; foot.count=0; iA.add(foot);
   function garajCells(){
     var p=GARAJ.position, q=((Math.round(GARAJ.rotation.y/(Math.PI/2))%4)+4)%4, rot=(q%2===1);
-    var hx=(rot?2.72:3.55)+0.25, hz=(rot?3.55:2.72)+0.25, cells=[]; // izin cevresinde gorunur pay birak
+    var hx=(rot?3.26:4.26)+0.25, hz=(rot?4.26:3.26)+0.25, cells=[]; // %20 buyuk bina + izin cevresinde gorunur pay birak
     var i0=Math.floor((p.x-hx-GARAJ_O)/GARAJ_T), i1=Math.ceil((p.x+hx-GARAJ_O)/GARAJ_T);
     var j0=Math.floor((p.z-hz-GARAJ_O)/GARAJ_T), j1=Math.ceil((p.z+hz-GARAJ_O)/GARAJ_T);
     for(var j=j0;j<=j1;j++) for(var i=i0;i<=i1;i++){
@@ -4089,7 +4089,7 @@ var GARAJ=null;
   var _pv=new b();
   function garajBarPos(){
     if(!garajMode||!GARAJ) return;
-    _pv.copy(GARAJ.position); _pv.y+=5.6; _pv.project(LA);
+    _pv.copy(GARAJ.position); _pv.y+=6.8; _pv.project(LA);
     bar.style.left=((_pv.x*.5+.5)*innerWidth)+'px';
     bar.style.top=((-_pv.y*.5+.5)*innerHeight)+'px';
   }
@@ -4097,7 +4097,7 @@ var GARAJ=null;
     if(!GARAJ) return;
     var cells=garajCells();
     garajValid=garajCheck(cells);
-    footMat.color.setHex(garajValid?0x37d67a:0xe5392d);
+    footMat.color.setHex(garajValid?0xe5392d:0x7a0d08);
     var m=new Ie(); // Ie = Matrix4
     for(var k=0;k<cells.length&&k<600;k++){
       m.makeScale(GARAJ_T,.02,GARAJ_T); m.setPosition(cells[k][0],.05,cells[k][1]);
