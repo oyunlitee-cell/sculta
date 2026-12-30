@@ -4004,13 +4004,13 @@ var GARAJ=null;
       r.castShadow=true; r.receiveShadow=true;
       r.material=r.material.clone(); r.material.vertexColors=true; r.material.roughness=.55; r.material.metalness=.12;
       var col=r.geometry.attributes.color; if(!col) return;
-      // parcanin yuksekligine gore rol: duvar (krem) / ara kat (ahsap) / cati (arduvaz) / mahya (koyu)
+      // parcanin yuksekligine gore rol: duvar (canli kirmizi) / ara kat (koyu kirmizi) / cati (bordo) / mahya (en koyu bordo)
       var bb=new qt().setFromObject(r,true), cen=new b(); bb.getCenter(cen);
       var base;
-      if(cen.y>5.28) base=[0.23,0.32,0.41];
-      else if(cen.y>4.08) base=[0.36,0.48,0.60];
-      else if(cen.y>2.64) base=[0.55,0.40,0.26];
-      else base=[0.92,0.85,0.70];
+      if(cen.y>5.28) base=[0.30,0.07,0.07];
+      else if(cen.y>4.08) base=[0.46,0.11,0.10];
+      else if(cen.y>2.64) base=[0.58,0.20,0.13];
+      else base=[0.80,0.24,0.17];
       var a=col.array, step=col.itemSize||3, mn=1e9, mx=-1e9, i, L;
       for(i=0;i<a.length;i+=step){ L=.299*a[i]+.587*a[i+1]+.114*a[i+2]; if(L<mn)mn=L; if(L>mx)mx=L; }
       var range=(mx>mn)?(mx-mn):1;
@@ -4045,8 +4045,8 @@ var GARAJ=null;
   var _gp=new b();
   var GARAJ_T=0.4472136, GARAJ_O=-45.39218;
   var garajMode=false, garajOrig=null, garajValid=true, garajTimer=null;
-  // kapladigi karolarin vurgusu (kirmizi; koyu kirmizi = cakisma)
-  var footMat=jt('GarajFoot',0xe5392d); footMat.transparent=true; footMat.opacity=.65; footMat.depthWrite=false;
+  // kapladigi karolarin vurgusu (yesil = uygun, kirmizi = cakisma)
+  var footMat=jt('GarajFoot',0x37d67a); footMat.transparent=true; footMat.opacity=.65; footMat.depthWrite=false;
   var foot=new ln(new Ot(1,1,1),footMat,600); foot.frustumCulled=false; foot.renderOrder=6; foot.count=0; iA.add(foot);
   function garajCells(){
     var p=GARAJ.position, q=((Math.round(GARAJ.rotation.y/(Math.PI/2))%4)+4)%4, rot=(q%2===1);
@@ -4097,7 +4097,7 @@ var GARAJ=null;
     if(!GARAJ) return;
     var cells=garajCells();
     garajValid=garajCheck(cells);
-    footMat.color.setHex(garajValid?0xe5392d:0x7a0d08);
+    footMat.color.setHex(garajValid?0x37d67a:0xe5392d);
     var m=new Ie(); // Ie = Matrix4
     for(var k=0;k<cells.length&&k<600;k++){
       m.makeScale(GARAJ_T,.02,GARAJ_T); m.setPosition(cells[k][0],.05,cells[k][1]);
