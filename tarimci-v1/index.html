@@ -4039,7 +4039,7 @@ var GARAJ=null;
       var cen=new b(); box.getCenter(cen);
       root.position.x-=cen.x; root.position.z-=cen.z; root.position.y-=box.min.y;
       garajRecolor(root);
-      var g=new ct(); g.name='GarajPanels'; g.add(root); g.position.set(18,0,-10);
+      var g=new ct(); g.name='GarajPanels'; g.add(root); g.position.set(18,0,-10); g.rotation.y=Math.PI; // kapi kameraya donuk
       iA.add(g); GARAJ=g;
     });
   }catch(err){ console.warn('Garaj modeli yuklenemedi',err); }
