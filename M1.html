@@ -4015,6 +4015,26 @@ var AI_DEFS=[
 ];
 Object.assign(gw,{pullukA:'Pulluk 4 (Özel)',mibzerA:'Mibzer 21 (Özel)',kultivatorA:'Kültivatör 11 (Özel)',dipkazan:'Dipkazan 7 (Özel)',diskaro:'Diskaro 24 (Özel)',rotovator:'Rotovatör 2650 (Özel)',gubre:'Gübre 1500 (Özel)',ilac:'İlaçlama 800 (Özel)',baler:'Balya Makinesi (Özel)'});
 var assetVehicles={},assetImpls={},assetActive=null,assetLift=0,baleCount=0;
+var assetBuildings={};
+var BUILDING_DEFS=[
+ {id:'tas-firin',file:'tas-firin.glb'},
+ {id:'ciftlik-ocagi',file:'ciftlik-ocagi.glb'},
+ {id:'recel-kazani',file:'recel-kazani.glb'},
+ {id:'mangal',file:'mangal.glb'},
+ {id:'balkabagi-firini',file:'balkabagi-firini.glb'},
+ {id:'cay-ocagi',file:'cay-ocagi.glb'},
+ {id:'misir-arabasi',file:'misir-arabasi.glb'},
+ {id:'koy-tandiri',file:'koy-tandiri.glb'},
+ {id:'dondurma-yayigi',file:'dondurma-yayigi.glb'},
+ {id:'findik-kavurucu',file:'findik-kavurucu.glb'},
+ {id:'tutsu-kulubesi',file:'tutsu-kulubesi.glb'},
+ {id:'mum-carki',file:'mum-carki.glb'},
+ {id:'lavanta-imbigi',file:'lavanta-imbigi.glb'},
+ {id:'manti-kulesi',file:'manti-kulesi.glb'},
+ {id:'cikolata-selalesi',file:'cikolata-selalesi.glb'},
+ {id:'seker-carki',file:'seker-carki.glb'},
+ {id:'gofret-presi',file:'gofret-presi.glb'}
+];
 var parkUCursor={'-1':-40,'1':-40};
 function glbBox(o){ o.updateMatrixWorld(true); return new qt().setFromObject(o,true); }
 function normAsset(scene,def){
@@ -4368,6 +4388,71 @@ function assetStep(n){
     var rt=document.getElementById('rearTxt');
     if(rt)rt.textContent='Balya Makinesi (Özel) · '+baleCount+' balya';
   }
+  buildingStep(n);
+}
+/* --- üretim istasyonları (binalar): statik süs + kendi GLB klipleri elle oynatılır --- */
+function prepBuildingClip(root,clip){
+  var byName={},used={},tracks=[];
+  root.traverse(o=>{ if(o.name){ (byName[o.name]=byName[o.name]||[]).push(o); } });
+  ((clip&&clip.tracks)||[]).forEach(tr=>{
+    var dot=tr.name.lastIndexOf('.'); if(dot<0)return;
+    var prop=tr.name.slice(dot+1),nodeName=tr.name.slice(0,dot);
+    if(prop!=='position'&&prop!=='quaternion'&&prop!=='scale')return;
+    var list=byName[nodeName]; if(!list||!list.length)return;
+    var k=used[nodeName]=(used[nodeName]||0)+1;
+    tracks.push({node:list[Math.min(k-1,list.length-1)],prop:prop,times:tr.times,values:tr.values});
+  });
+  return {duration:(clip&&clip.duration)||0,tracks:tracks};
+}
+var _bq1=null,_bq2=null;
+function playBuildingClip(b,dt){
+  var clip=b.clip; if(!clip||!clip.duration)return;
+  b.t=(b.t+dt)%clip.duration;
+  var t=b.t;
+  for(var ti=0;ti<clip.tracks.length;ti++){
+    var tr=clip.tracks[ti],times=tr.times,vals=tr.values,n=times.length;
+    if(!n)continue;
+    var lo=0;
+    if(t>times[0]&&t<times[n-1]){ var hi=n-1; while(hi-lo>1){ var mid=(lo+hi)>>1; if(times[mid]<=t)lo=mid; else hi=mid; } }
+    else if(t>=times[n-1])lo=n-1;
+    var f=0;
+    if(lo<n-1&&(times[lo+1]-times[lo])>0)f=(t-times[lo])/(times[lo+1]-times[lo]);
+    if(f<0)f=0; else if(f>1)f=1;
+    if(tr.prop==='quaternion'){
+      if(!_bq1){ _bq1=tr.node.quaternion.clone(); _bq2=tr.node.quaternion.clone(); }
+      _bq1.fromArray(vals,lo*4); _bq2.fromArray(vals,Math.min(lo+1,n-1)*4);
+      _bq1.slerp(_bq2,f); tr.node.quaternion.copy(_bq1);
+    }else{
+      var o=tr.node[tr.prop],a=lo*3,b2=Math.min(lo+1,n-1)*3;
+      o.set(vals[a]+(vals[b2]-vals[a])*f,vals[a+1]+(vals[b2+1]-vals[a+1])*f,vals[a+2]+(vals[b2+2]-vals[a+2])*f);
+    }
+  }
+}
+function buildingStep(n){
+  for(var id in assetBuildings)playBuildingClip(assetBuildings[id],n);
+}
+function placeBuildings(list){
+  var rows=[{v:-28,u0:24,yaw:Math.PI*0.75},{v:28,u0:58,yaw:-Math.PI*0.25},{v:0,u0:96,yaw:-Math.PI*0.75}];
+  var cursors=rows.map(r=>r.u0),ri=0;
+  list.forEach(x=>{
+    var root=x.gltf.scene;
+    root.updateMatrixWorld(true);
+    var size=new qt().setFromObject(root,true).getSize(new b());
+    var r=Math.hypot(size.x,size.z)/2;
+    var span=r*Math.SQRT2*2+1.6;
+    while(ri<rows.length-1&&cursors[ri]+span>132.5)ri++;
+    var row=rows[ri];
+    var u=cursors[ri]+span/2; cursors[ri]+=span;
+    if(u>132.5)u=132.5;
+    root.position.set((u+row.v)/2,0,(u-row.v)/2);
+    root.rotation.y=row.yaw;
+    root.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } });
+    iA.add(root);
+    var clips=x.gltf.animations||[],clip=null;
+    for(var c of clips){ if(/uretiyor|uretim/i.test(c.name)){ clip=c; break; } }
+    if(!clip&&clips.length)clip=clips[0];
+    assetBuildings[x.def.id]={root:root,clip:prepBuildingClip(root,clip),t:Math.random()*2};
+  });
 }
 /* --- yükleme: hepsi AYNI ANDA paralel indirilir + ayrıştırılır, sahneye TEK SEFERDE eklenir ---
    Eskiden her araç biten yüklemede tek tek beliriyordu ("sonradan yükleniyor" hissi).
@@ -4383,6 +4468,7 @@ function assetJob(def){
 var _assetJobs=[];
 AV_DEFS.forEach(def=>{ _assetJobs.push(assetJob(def).then(rig=>({def:def,rig:rig,vehicle:true}))); });
 AI_DEFS.forEach(def=>{ _assetJobs.push(assetJob(def).then(rig=>({def:def,rig:rig,vehicle:false}))); });
+BUILDING_DEFS.forEach(def=>{ _assetJobs.push(loadGLB(def.file).then(gltf=>({def:def,rig:null,vehicle:false,building:true,gltf:gltf})).catch(err=>{ assetFail(def,err); return {def:def,rig:null,vehicle:false,building:true,gltf:null}; })); });
 var assetsReady=Promise.all(_assetJobs).then(list=>{
   var byId={};
   list.forEach(x=>{ if(x&&x.rig)byId[x.def.id]=x; });
@@ -4392,6 +4478,10 @@ var assetsReady=Promise.all(_assetJobs).then(list=>{
   AI_DEFS.forEach(def=>{ var x=byId[def.id]; if(!x)return;
     iA.add(x.rig.root); assignPark(x.rig,1);
     assetImpls[def.id]=x.rig; });
+  var blist=[];
+  list.forEach(x=>{ if(x&&x.building&&x.gltf)blist.push(x); });
+  blist.sort((a,b)=>BUILDING_DEFS.indexOf(a.def)-BUILDING_DEFS.indexOf(b.def));
+  placeBuildings(blist);
 });
 AI_DEFS.forEach(def=>{ gw[def.id]=def.label; });
 /* --- UI düğmeleri --- */

@@ -162,6 +162,19 @@ check('özel asset GLB dosyaları var ve metre ölçeğinde', () => {
     assert.ok(Math.abs(wdt - expW[id]) < 0.09, `${id} genişlik ${wdt} != ${expW[id]}`);
     if (id !== 'gubre') assert.ok(d.workW <= wdt + 0.01, `${id} iş genişliği alet genişliğini aşıyor`);
   }
+  // üretim istasyonları (binalar): dosya var, küçük, klipli (gerçek metre boyutu harness'ta Box3 ile ölçülür)
+  const btxt = html.slice(html.indexOf('var BUILDING_DEFS'), html.indexOf('];', html.indexOf('var BUILDING_DEFS')));
+  const bids = [...btxt.matchAll(/\{id:'([^']+)',file:'([^']+)'\}/g)];
+  assert.equal(bids.length, 17, 'bina tanımı sayısı ' + bids.length);
+  for (const m of bids) {
+    const buf = fs.readFileSync(new URL('./m1-assets/' + m[2], import.meta.url));
+    assert.equal(buf.subarray(0, 4).toString(), 'glTF', m[2]);
+    assert.ok(buf.length < 2000000, m[2] + ' çok büyük: ' + buf.length);
+    const jlen = buf.readUInt32LE(12);
+    const j = JSON.parse(buf.subarray(20, 20 + jlen).toString());
+    assert.ok((j.animations || []).some(a => /uretiyor|uretim/i.test(a.name)), m[2] + ' üretim klibi yok');
+    assert.ok((j.meshes || []).length > 0, m[2] + ' mesh yok');
+  }
 });
 check('özel asset fonksiyonları oyuna bağlı', () => {
   for (const s of ['assetStep(n)', 'implSoil(ir)', 'harvestWork(rig)', 'activateAssetVehicle', "fetch('m1-assets/'", 'assignPark'])
@@ -186,6 +199,10 @@ check('özel assetler yerleşik sistemlerle entegre (kamera/panel/tık/Escape/s�
     '/aks_basi|(^|_)on_mafsal/i',                           // direksiyon sadece aks başlarında
     'function wheatNear(x,z,r,cb)',                         // buğday kovası (optimizasyon)
     'Promise.all(_assetJobs)',                              // tüm assetler tek seferde sahneye
+    'var BUILDING_DEFS',                                     // üretim istasyonları
+    'function placeBuildings',                              // bina yerleşimi
+    'function buildingStep',                                // bina klip oynatma
+    'prepBuildingClip',
     'front-1.15,front+0.05'                                // hasat bandı tabla ucunda
   ]) assert.ok(az.includes(s), s);
 });
