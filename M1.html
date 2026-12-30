@@ -4035,7 +4035,7 @@ function collectSpin(root,clip){
       if(!t.name||t.name.indexOf('.quaternion')<0)continue;
       var key=t.name.slice(0,t.name.lastIndexOf('.'));
       var o=byName[key];
-      if(o&&!seen.has(o)&&!/mafsal|aks_basi|steer/i.test(o.name||'')){ seen.add(o); list.push(o); }
+      if(o&&!seen.has(o)&&(!/mafsal/i.test(o.name||'')||/aks_basi/i.test(o.name||''))){ seen.add(o); list.push(o); }
     }
   }
   if(!list.length){
@@ -4084,16 +4084,32 @@ function buildRig(def,norm,clip){
   root.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; }});
   var spins=collectSpin(root,clip).map(o=>{
     var inf=spinInfo(o,clip);
-    var roll=/teker|wheel/i.test(o.name||'');
-    if(!roll){ var p=o.parent; while(p&&!roll){ if(/teker|wheel/i.test(p.name||''))roll=true; p=p.parent; } }
+    var roll=/teker|wheel|lastik|tire/i.test(o.name||'');
+    if(!roll){ var p=o.parent; while(p&&!roll){ if(/teker|wheel|lastik|tire/i.test(p.name||''))roll=true; p=p.parent; } }
     var r=0.3;
     if(roll){ var sz=glbBox(o).getSize(new b()); r=Math.max(0.08,(sz.y||sz.z)/2); }
     return{o,axis:inf.axis,rate:inf.rate,roll,r,total:inf.total};
   }).filter(s2=>!clip||s2.total>=4);
   var steers=[];
-  root.traverse(o=>{ if(/mafsal|aks_basi|steer/i.test(o.name||''))steers.push({o,y:o.rotation.y}); });
-  var header=null;
-  root.traverse(o=>{ if(!header&&/tabla_mafsali/i.test(o.name||''))header={o,x:o.rotation.x}; });
+  root.traverse(o=>{ if(/aks_basi|(^|_)on_mafsal/i.test(o.name||''))steers.push({o,y:o.rotation.y}); });
+  /* üretici poz mafsalları (AGRONOVA studio pose() tanımları):
+     tabla/bogaz kaldırma rotation.z, helezon salınım rotation.y,
+     pamuk ünite kaldırma position.y, balya kapağı rotation.z */
+  var pivots=[],byNm={};
+  root.traverse(o=>{ if(o.name&&!byNm[o.name])byNm[o.name]=o; });
+  var silajK=def.id==='silaj';
+  var addPivot=(nm,kind,amp,childNm,childAmp)=>{
+    var o=byNm[nm]; if(!o)return;
+    var pv={o,kind,amp,base:kind==='ypos'?o.position.y:(kind==='yrot'?o.rotation.y:o.rotation.z),child:null,childBase:0,childAmp:childAmp||0};
+    if(childNm&&byNm[childNm]){ pv.child=byNm[childNm]; pv.childBase=pv.child.rotation.z; }
+    pivots.push(pv);
+  };
+  addPivot('tabla_mafsali','zrot',silajK?0.3:0.22,'tabla',silajK?-0.255:-0.187);
+  addPivot('bogaz_mafsali','zrot',silajK?0.3:0.22,null,0);
+  addPivot('helezon_mafsali','yrot',silajK?-1.571:-1.658,'helezon_borusu',silajK?0.25:-0.08);
+  addPivot('unite_mafsali','ypos',0.4,null,0);
+  addPivot('arka_kapak_mafsali','door',-1.6,null,0);
+  addPivot('toplayici_mafsali','ypos',0.22,null,0);
   var lamps=[];
   root.traverse(o=>{
     if(!o.isMesh||!o.material)return;
@@ -4108,7 +4124,7 @@ function buildRig(def,norm,clip){
     });
     if(changed)o.material=arr?out:out[0];
   });
-  return{def,root,w:norm.w,h:norm.h,l:norm.l,spins,steers,header,lamps,lights:[],speed:0,steer:0,headerT:0,attached:false,park:null,btn:null};
+  return{def,root,w:norm.w,h:norm.h,l:norm.l,spins,steers,pivots,lamps,lights:[],speed:0,steer:0,headerT:0,pipeT:0,doorT:0,attached:false,park:null,btn:null};
 }
 function addSpotlights(rig){
   [-1,1].forEach(sg=>{
@@ -4257,7 +4273,13 @@ function assetStep(n){
       Wt.x=rig.root.position.x; Wt.z=rig.root.position.z;
       Wn.x=rig.root.position.x; Wn.z=rig.root.position.z;
       rig.headerT=UA(rig.headerT,F.header?1:0,n*1.2);
-      if(rig.header)rig.header.o.rotation.x=rig.header.x-0.32*(1-rig.headerT);
+      rig.pipeT=UA(rig.pipeT||0,F.pipe?1:0,n*0.8);
+      var liftAmt=1-rig.headerT;
+      for(var pv of rig.pivots){
+        if(pv.kind==='zrot'){ pv.o.rotation.z=pv.base+pv.amp*liftAmt; if(pv.child)pv.child.rotation.z=pv.childBase+pv.childAmp*liftAmt; }
+        else if(pv.kind==='yrot'){ pv.o.rotation.y=pv.base+pv.amp*rig.pipeT; if(pv.child)pv.child.rotation.z=pv.childBase+pv.childAmp*rig.pipeT; }
+        else if(pv.kind==='ypos'){ pv.o.position.y=pv.base+pv.amp*liftAmt; }
+      }
       var working=rig.def.kind==='harvest'&&F.header&&F.thresher&&Math.abs(rig.speed)>0.05;
       if(working)harvestWork(rig);
       if(rig.def.kind==='harvest'&&F.unload&&F.tank>0){
@@ -4309,6 +4331,15 @@ function assetStep(n){
         else s2.o.rotateOnAxis(s2.axis,s2.rate*n);
       }
       if(working2)implSoil(ir);
+      if(iid==='baler'){
+        if(baleCount!==ir._baleSeen){ ir._baleSeen=baleCount; ir.doorT=1.6; }
+        if(ir.doorT>0)ir.doorT=Math.max(0,ir.doorT-n);
+        var doorCurve=Math.sin(Math.PI*Math.min(1,(1.6-(ir.doorT||0))/1.6));
+        for(var pv3 of ir.pivots){
+          if(pv3.kind==='door')pv3.o.rotation.z=pv3.base+pv3.amp*doorCurve;
+          else if(pv3.kind==='ypos')pv3.o.position.y=pv3.base+pv3.amp*assetLift;
+        }
+      }
     }else if(ir.attached&&ir.park){
       ir.root.position.set(ir.park.x,0,ir.park.z);
       ir.root.rotation.y=ir.park.yaw;

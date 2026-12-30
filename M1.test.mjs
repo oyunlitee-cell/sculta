@@ -180,7 +180,10 @@ check('özel assetler yerleşik sistemlerle entegre (kamera/panel/tık/Escape/s�
     'cornersOut(rig,px,pz,ny)',                           // dönüş öncesi köşe güvenliği
     'tl=function(){ _assetTl(); baleCount=0; };',          // sıfırlamada balya sayacı
     'collectSpin(root,clip)',                              // track hedefli spinner seçimi
-    'q0i=[-q0[0],-q0[1],-q0[2],q0[3]]'                   // doğru eksen çıkarımı (q0^-1*q)
+    'q0i=[-q0[0],-q0[1],-q0[2],q0[3]]',                   // doğru eksen çıkarımı (q0^-1*q)
+    "addPivot('tabla_mafsali'",                            // üretici poz mafsalları
+    "addPivot('helezon_mafsali'",                          // helezon salınımı
+    '/aks_basi|(^|_)on_mafsal/i'                           // direksiyon sadece aks başlarında
   ]) assert.ok(az.includes(s), s);
 });
 
