@@ -4432,7 +4432,7 @@ function buildingStep(n){
   for(var id in assetBuildings)playBuildingClip(assetBuildings[id],n);
 }
 function placeBuildings(list){
-  var rows=[{v:-28,u0:24,yaw:Math.PI*0.75},{v:28,u0:58,yaw:-Math.PI*0.25},{v:0,u0:96,yaw:-Math.PI*0.75}];
+  var rows=[{v:-28,u0:24,yaw:Math.PI/2},{v:28,u0:58,yaw:0},{v:0,u0:96,yaw:0}]; // izometrik hizalama: bina eksenleri dünya X/Z ile paralel, önler (+Z yerel) merkeze dönük
   var cursors=rows.map(r=>r.u0),ri=0;
   list.forEach(x=>{
     var root=x.gltf.scene;
