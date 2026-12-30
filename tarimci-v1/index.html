@@ -4037,11 +4037,11 @@ var GARAJ=null;
   var GARAJ_T=0.4472136, GARAJ_O=-45.39218;
   var garajMode=false, garajOrig=null, garajValid=true, garajTimer=null;
   // kapladigi karolarin vurgusu (yesil = uygun, kirmizi = cakisma)
-  var footMat=jt('GarajFoot',0x37d67a); footMat.transparent=true; footMat.opacity=.5; footMat.depthWrite=false;
+  var footMat=jt('GarajFoot',0x37d67a); footMat.transparent=true; footMat.opacity=.6; footMat.depthWrite=false;
   var foot=new ln(new Ot(1,1,1),footMat,600); foot.frustumCulled=false; foot.renderOrder=6; foot.count=0; iA.add(foot);
   function garajCells(){
     var p=GARAJ.position, q=((Math.round(GARAJ.rotation.y/(Math.PI/2))%4)+4)%4, rot=(q%2===1);
-    var hx=rot?2.72:3.55, hz=rot?3.55:2.72, cells=[];
+    var hx=(rot?2.72:3.55)+0.25, hz=(rot?3.55:2.72)+0.25, cells=[]; // izin cevresinde gorunur pay birak
     var i0=Math.floor((p.x-hx-GARAJ_O)/GARAJ_T), i1=Math.ceil((p.x+hx-GARAJ_O)/GARAJ_T);
     var j0=Math.floor((p.z-hz-GARAJ_O)/GARAJ_T), j1=Math.ceil((p.z+hz-GARAJ_O)/GARAJ_T);
     for(var j=j0;j<=j1;j++) for(var i=i0;i<=i1;i++){
@@ -4091,7 +4091,7 @@ var GARAJ=null;
     footMat.color.setHex(garajValid?0x37d67a:0xe5392d);
     var m=new lt();
     for(var k=0;k<cells.length&&k<600;k++){
-      m.makeScale(GARAJ_T*.94,.02,GARAJ_T*.94); m.setPosition(cells[k][0],.03,cells[k][1]);
+      m.makeScale(GARAJ_T,.02,GARAJ_T); m.setPosition(cells[k][0],.05,cells[k][1]);
       foot.setMatrixAt(k,m);
     }
     foot.count=Math.min(cells.length,600);
@@ -4131,7 +4131,8 @@ var GARAJ=null;
       GARAJ.position.y=.15;
       return;
     }
-    // uzun basma (0,4 sn) sonrasi yerlestirme baslar; kisa tiklama normal davranir
+    // basinca hemen altinda kapladigi karolar belirsin; uzun basma (0,4 sn) sonrasi surukleme baslar
+    garajEnter();
     garajCandidate={x:e.clientX,y:e.clientY,timer:setTimeout(function(){
       if(!garajCandidate||!GARAJ) return;
       if(!groundPt({clientX:garajCandidate.x,clientY:garajCandidate.y},_gp)) return;
@@ -4143,7 +4144,6 @@ var GARAJ=null;
     },400)};
   });
   addEventListener('pointermove',function(e){
-    if(garajCandidate&&Math.hypot(e.clientX-garajCandidate.x,e.clientY-garajCandidate.y)>12){ clearTimeout(garajCandidate.timer); garajCandidate=null; }
     if(garajMode) garajBarPos();
     if(!dragGaraj||!GARAJ) return;
     if(!groundPt(e,_gp)) return;
