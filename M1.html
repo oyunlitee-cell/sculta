@@ -4043,7 +4043,7 @@ function spinInfo(node,clip){
   var axis=new b(1,0,0),rate=3;
   if(!clip||!clip.tracks)return{axis,rate};
   var tr=null;
-  for(var t of clip.tracks){ if(t.name&&t.name.indexOf(node.name)===0&&t.name.indexOf('.quaternion')>0){tr=t;break;} }
+  for(var t of clip.tracks){ if(!t.name)continue; var di=t.name.lastIndexOf('.'),key=di>0?t.name.slice(0,di):t.name; if((key===node.name||key===node.uuid||t.name.indexOf(node.name)===0)&&t.name.indexOf('.quaternion')>0){tr=t;break;} }
   if(!tr||!tr.values||tr.values.length<8)return{axis,rate};
   var vs=tr.values,ts=tr.times,dur=clip.duration||ts[ts.length-1]||1;
   var total=0,prev=null,midQ=null;
@@ -4209,10 +4209,10 @@ function assetStep(n){
   for(var id in assetVehicles){
     var rig=assetVehicles[id],isAv=(av===rig);
     if(isAv){
-      var A=(DA.KeyW||DA.ArrowUp?1:0)-(DA.KeyS||DA.KeyS||DA.ArrowDown?1:0);
+      var A=(DA.KeyW||DA.ArrowUp?1:0)-(DA.KeyS||DA.ArrowDown?1:0);
       var I=(DA.KeyA||DA.ArrowLeft?1:0)-(DA.KeyD||DA.ArrowRight?1:0);
       var top=rig.def.kind==='tractor'?6:4;
-      rig.speed=UA(rig.speed,A*(A<0?-top*0.55:top),n*4);
+      rig.speed=UA(rig.speed,A<0?-top*0.55:A*top,n*4);
       rig.steer=UA(rig.steer,I*(rig.def.kind==='tractor'?0.5:0.6),n*3);
       var px=rig.root.position.x,pz=rig.root.position.z,py=rig.root.rotation.y;
       var wb=Math.max(1.2,rig.l*0.45);
