@@ -3998,17 +3998,26 @@ var GARAJ=null;
 (function(){
   var dragGaraj=null;
   function garajRecolor(root){
-    var dark=[0.05,0.13,0.24], mid=[0.22,0.42,0.68], lite=[0.88,0.92,0.95];
+    root.updateMatrixWorld(true);
     root.traverse(function(r){
       if(!r.isMesh) return;
       r.castShadow=true; r.receiveShadow=true;
-      r.material=r.material.clone(); r.material.vertexColors=true; r.material.roughness=.6; r.material.metalness=.15;
+      r.material=r.material.clone(); r.material.vertexColors=true; r.material.roughness=.55; r.material.metalness=.12;
       var col=r.geometry.attributes.color; if(!col) return;
-      var a=col.array, step=col.itemSize||3;
-      for(var i=0;i<a.length;i+=step){
-        var L=.299*a[i]+.587*a[i+1]+.114*a[i+2], c1, c2, t;
-        if(L<.5){ t=L/.5; c1=dark; c2=mid; } else { t=(L-.5)/.5; c1=mid; c2=lite; }
-        a[i]=c1[0]+(c2[0]-c1[0])*t; a[i+1]=c1[1]+(c2[1]-c1[1])*t; a[i+2]=c1[2]+(c2[2]-c1[2])*t;
+      // parcanin yuksekligine gore rol: duvar (krem) / ara kat (ahsap) / cati (arduvaz) / mahya (koyu)
+      var bb=new qt().setFromObject(r,true), cen=new b(); bb.getCenter(cen);
+      var base;
+      if(cen.y>4.4) base=[0.23,0.32,0.41];
+      else if(cen.y>3.4) base=[0.36,0.48,0.60];
+      else if(cen.y>2.2) base=[0.55,0.40,0.26];
+      else base=[0.92,0.85,0.70];
+      var a=col.array, step=col.itemSize||3, mn=1e9, mx=-1e9, i, L;
+      for(i=0;i<a.length;i+=step){ L=.299*a[i]+.587*a[i+1]+.114*a[i+2]; if(L<mn)mn=L; if(L>mx)mx=L; }
+      var range=(mx>mn)?(mx-mn):1;
+      for(i=0;i<a.length;i+=step){
+        L=.299*a[i]+.587*a[i+1]+.114*a[i+2];
+        var f=0.84+0.32*((L-mn)/range);
+        a[i]=Math.min(1,base[0]*f); a[i+1]=Math.min(1,base[1]*f); a[i+2]=Math.min(1,base[2]*f);
       }
       col.needsUpdate=true;
     });
@@ -4131,8 +4140,7 @@ var GARAJ=null;
       GARAJ.position.y=.15;
       return;
     }
-    // basinca hemen altinda kapladigi karolar belirsin; uzun basma (0,4 sn) sonrasi surukleme baslar
-    garajEnter();
+    // tek tik duzenleme moduna girmez; uzun basma (0,4 sn) ile mod acilir ve surukleme baslar
     garajCandidate={x:e.clientX,y:e.clientY,timer:setTimeout(function(){
       if(!garajCandidate||!GARAJ) return;
       if(!groundPt({clientX:garajCandidate.x,clientY:garajCandidate.y},_gp)) return;
