@@ -4475,7 +4475,7 @@ var YAPI_LIST=[{id:'tas-firin',ad:'Taş Fırın',hx:1.44,hz:1.22,h:3.42},{id:'ci
     if(!playersY.length) return;
     for(var i=0;i<playersY.length;i++){
       var pl=playersY[i];
-      var tt=(t/1000*0.5+pl.off)%pl.dur; // yapi animasyonlari yari hizda
+      var tt=(t/1000*0.25+pl.off)%pl.dur; // yapi animasyonlari orijinal hizin dortte biri (sakin)
       for(var j=0;j<pl.binds.length;j++) ySample(pl.binds[j],tt);
     }
   }
@@ -4485,6 +4485,10 @@ var YAPI_LIST=[{id:'tas-firin',ad:'Taş Fırın',hx:1.44,hz:1.22,h:3.42},{id:'ci
     spawn:function(id){ ySpawn(id); },
     rot:function(){ if(active){ active.rotation.y+=Math.PI/2; yFootUpdate(); } },
     update:function(){ yFootUpdate(); },
+    probe:function(){ if(!playersY.length) return 'yok'; var b=playersY[playersY.length-1].binds; var res=[];
+      function val(bd){ return bd.prop==='quaternion'?[bd.node.quaternion.x,bd.node.quaternion.y,bd.node.quaternion.z,bd.node.quaternion.w]:(bd.prop==='scale'?bd.node.scale.toArray():bd.node.position.toArray()); }
+      for(var i=0;i<b.length;i++){ var bd=b[i]; ySample(bd,0); var a=val(bd); ySample(bd,0.7); var c=val(bd); var d=0; for(var k=0;k<a.length;k++) d=Math.max(d,Math.abs(a[k]-c[k])); if(d>0.001) res.push(bd.node.name+'.'+bd.prop+' d='+d.toFixed(3)); }
+      return res.slice(0,8).join(' | ')||'hicbir sey oynamiyor'; },
     step:function(tt){ if(playersY.length){ var pl=playersY[0]; var t=(tt===undefined?1.0:tt); for(var j=0;j<pl.binds.length;j++) ySample(pl.binds[j],t); } },
     exit:function(ok){ yExit(ok); },
     state:function(){ return {placed:placed.length,mode:yapiMode,valid:yValid,count:footY.count,color:footMatY.color.getHexString(),active:active?active.userData.id:null,pos:active?[+active.position.x.toFixed(2),+active.position.z.toFixed(2)]:null,list:YAPI_LIST.length,templates:Object.keys(yapiTpl).length,players:playersY.length,binds:playersY.length?playersY[0].binds.length:0,tplClips:(active&&yapiTpl[active.userData.id])?yapiTpl[active.userData.id].clips.length:0}; }
