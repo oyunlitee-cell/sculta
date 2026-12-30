@@ -23,15 +23,12 @@
 <div id="ui">
   <div class="only-combine">Depo <span id="tankTxt"></span><div class="bar"><div id="tankBar"></div></div>
   Römork <span id="trailerTxt"></span><div class="bar"><div id="trailerBar"></div></div></div>
-  <div id="freeHint">Serbest Görünüm — binmek için bir araca tıkla</div>
-  <div>Araç: <span id="vehTxt">Serbest Görünüm</span> (Tab: değiştir)<br>Sürüş: WASD / ok tuşları<br>Zoom: fare tekerleği</div>
   <button data-k="header" class="only-combine">Q · Tablayı indir</button>
   <button data-k="thresher" class="only-combine">E · Biçme sistemi</button>
   <button data-k="pipe" class="only-combine">F · Boşaltma borusu</button>
   <button data-k="unload" class="only-combine">G · Tahılı boşalt</button>
   <button data-k="lights">L · Farlar</button>
   <button data-k="night">N · Gece</button>
-  <button id="yapiBtn">🏗️ Yapılar</button>
   <div class="only-tractor">Arka alet: <span id="rearTxt">Pulluk bağlı</span> (1/2/3/4: değiştir)</div>
   <button data-k="lift" class="only-tractor">H · Aleti kaldır/indir</button>
   <button id="rearToggle" class="only-tractor">C · Aleti tak/çıkar</button>
@@ -41,10 +38,12 @@
   <button id="rearCulti" class="only-tractor">4 · Kültivatör tak</button>
   <button id="cultiFold" class="only-tractor">K · Kültivatör kanatlarını katla/aç</button>
   <button id="reset">R · Tarlayı yenile</button>
-  <div style="margin-top:8px">🚜 <b>Traktör boyu</b><br>
+  <div style="margin-top:8px;display:flex;gap:10px">
+    <div>🚜 <b>Traktör boyu</b><br>
     <button class="sz" data-tscale="0.7" title="Traktör ×0.7">Küçük</button><button class="sz on" data-tscale="0.85" title="Traktör ×0.85">Biraz Küçük</button><button class="sz" data-tscale="1" title="Traktör ×1 (orijinal)">Normal Boy</button></div>
-  <div style="margin-top:6px">🌾 <b>Biçerdöver boyu</b><br>
+    <div>🌾 <b>Biçerdöver boyu</b><br>
     <button class="sz on" data-cscale="1" title="Biçerdöver ×1 (orijinal)">Normal Boy</button><button class="sz" data-cscale="1.25" title="Biçerdöver ×1.25">Biraz Büyük</button><button class="sz" data-cscale="1.5" title="Biçerdöver ×1.5">Büyük</button></div>
+  </div>
   <button id="export" class="only-combine">GLB olarak indir</button>
 </div>
 <script type="module">
@@ -4721,6 +4720,14 @@ three/build/three.module.js:
    * @license
    * Copyright 2010-2023 Three.js Authors
    * SPDX-License-Identifier: MIT
+   *)
+*/
+
+
+</script>
+</body>
+</html>
+ * SPDX-License-Identifier: MIT
    *)
 */
 
