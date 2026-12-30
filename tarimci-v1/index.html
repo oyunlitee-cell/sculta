@@ -4089,7 +4089,7 @@ var GARAJ=null;
     var cells=garajCells();
     garajValid=garajCheck(cells);
     footMat.color.setHex(garajValid?0x37d67a:0xe5392d);
-    var m=new lt();
+    var m=new Ie(); // Ie = Matrix4
     for(var k=0;k<cells.length&&k<600;k++){
       m.makeScale(GARAJ_T,.02,GARAJ_T); m.setPosition(cells[k][0],.05,cells[k][1]);
       foot.setMatrixAt(k,m);
