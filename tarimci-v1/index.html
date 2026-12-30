@@ -4034,17 +4034,109 @@ var GARAJ=null;
     });
   }catch(err){ console.warn('Garaj modeli yuklenemedi',err); }
   var _gp=new b();
+  var GARAJ_T=0.4472136, GARAJ_O=-45.39218;
+  var garajMode=false, garajOrig=null, garajValid=true, garajTimer=null;
+  // kapladigi karolarin vurgusu (yesil = uygun, kirmizi = cakisma)
+  var footMat=jt('GarajFoot',0x37d67a); footMat.transparent=true; footMat.opacity=.5; footMat.depthWrite=false;
+  var foot=new ln(new Ot(1,1,1),footMat,600); foot.frustumCulled=false; foot.renderOrder=6; foot.count=0; iA.add(foot);
+  function garajCells(){
+    var p=GARAJ.position, q=((Math.round(GARAJ.rotation.y/(Math.PI/2))%4)+4)%4, rot=(q%2===1);
+    var hx=rot?2.72:3.55, hz=rot?3.55:2.72, cells=[];
+    var i0=Math.floor((p.x-hx-GARAJ_O)/GARAJ_T), i1=Math.ceil((p.x+hx-GARAJ_O)/GARAJ_T);
+    var j0=Math.floor((p.z-hz-GARAJ_O)/GARAJ_T), j1=Math.ceil((p.z+hz-GARAJ_O)/GARAJ_T);
+    for(var j=j0;j<=j1;j++) for(var i=i0;i<=i1;i++){
+      var cx=GARAJ_O+(i+.5)*GARAJ_T, cz=GARAJ_O+(j+.5)*GARAJ_T;
+      if(Math.abs(cx-p.x)<=hx&&Math.abs(cz-p.z)<=hz) cells.push([cx,cz]);
+    }
+    return cells;
+  }
+  function garajCheck(cells){
+    var obs=[];
+    function addObs(pos,r){ if(pos) obs.push([pos.x,pos.z,r]); }
+    if(gt.root) addObs(gt.root.position,2.3);
+    if(Ke) addObs(Ke.position,2.0);
+    if(typeof kt!=="undefined"&&kt) addObs(kt.position,1.6);
+    if(typeof ns!=="undefined"&&ns) addObs(ns.position,1.6);
+    if(typeof WA!=="undefined"&&WA) addObs(WA.position,1.6);
+    if(typeof CU!=="undefined"&&CU&&CU.root) addObs(CU.root.position,1.6);
+    for(var k=0;k<cells.length;k++){
+      var cx=cells[k][0], cz=cells[k][1];
+      if(mapOff(cx,cz)) return false;
+      if(cx>=-6.2&&cx<=6.2&&cz>=-8.2&&cz<=8.2) return false;
+      for(var m=0;m<obs.length;m++){ var dx=cx-obs[m][0], dz=cz-obs[m][1]; if(dx*dx+dz*dz<obs[m][2]*obs[m][2]) return false; }
+    }
+    return true;
+  }
+  var bar=document.createElement('div');
+  bar.style.cssText='position:fixed;left:0;top:0;transform:translate(-50%,-100%);display:none;gap:6px;background:#8a5a2e;border:3px solid #6e4520;border-radius:14px;padding:6px;z-index:50;box-shadow:0 4px 10px rgba(0,0,0,.35)';
+  function mkBtn(txt,bg){
+    var bb=document.createElement('button'); bb.textContent=txt;
+    bb.style.cssText='width:42px;height:42px;border-radius:50%;border:2px solid rgba(0,0,0,.25);font-size:20px;font-weight:800;cursor:pointer;background:'+bg+';color:#fff';
+    bar.appendChild(bb); return bb;
+  }
+  var barRotL=mkBtn('\u27F2','#f5d76e'), barOkBtn=mkBtn('\u2713','#37b24d'), barNoBtn=mkBtn('\u2717','#e5392d'), barRotR=mkBtn('\u27F3','#f5d76e');
+  barRotL.style.color='#5a3d08'; barRotR.style.color='#5a3d08';
+  document.body.appendChild(bar);
+  var _pv=new b();
+  function garajBarPos(){
+    if(!garajMode||!GARAJ) return;
+    _pv.copy(GARAJ.position); _pv.y+=5.6; _pv.project(LA);
+    bar.style.left=((_pv.x*.5+.5)*innerWidth)+'px';
+    bar.style.top=((-_pv.y*.5+.5)*innerHeight)+'px';
+  }
+  function garajFootUpdate(){
+    if(!GARAJ) return;
+    var cells=garajCells();
+    garajValid=garajCheck(cells);
+    footMat.color.setHex(garajValid?0x37d67a:0xe5392d);
+    var m=new lt();
+    for(var k=0;k<cells.length&&k<600;k++){
+      m.makeScale(GARAJ_T*.94,.02,GARAJ_T*.94); m.setPosition(cells[k][0],.03,cells[k][1]);
+      foot.setMatrixAt(k,m);
+    }
+    foot.count=Math.min(cells.length,600);
+    foot.instanceMatrix.needsUpdate=true;
+    barOkBtn.style.opacity=garajValid?'1':'.35';
+    garajBarPos();
+  }
+  function garajExit(accept){
+    if(!accept&&garajOrig&&GARAJ){ GARAJ.position.set(garajOrig.x,0,garajOrig.z); GARAJ.rotation.y=garajOrig.r; }
+    garajMode=false; dragGaraj=null; garajOrig=null;
+    if(GARAJ) GARAJ.position.y=0;
+    foot.count=0; bar.style.display='none';
+    if(garajTimer){ clearInterval(garajTimer); garajTimer=null; }
+  }
+  function garajEnter(){
+    garajMode=true;
+    garajOrig={x:GARAJ.position.x,z:GARAJ.position.z,r:GARAJ.rotation.y};
+    bar.style.display='flex';
+    garajFootUpdate(); garajBarPos();
+    if(garajTimer) clearInterval(garajTimer);
+    garajTimer=setInterval(garajBarPos,120);
+  }
+  barOkBtn.addEventListener('click',function(){ if(garajValid) garajExit(true); });
+  barNoBtn.addEventListener('click',function(){ garajExit(false); });
+  barRotL.addEventListener('click',function(){ if(garajMode){ GARAJ.rotation.y+=Math.PI/2; garajFootUpdate(); } });
+  barRotR.addEventListener('click',function(){ if(garajMode){ GARAJ.rotation.y-=Math.PI/2; garajFootUpdate(); } });
   var garajCandidate=null;
   Mn.domElement.addEventListener('pointerdown',function(e){
     if(!GARAJ||Mt||e.button!==0) return;
     jh.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
     Oh.setFromCamera(jh,LA);
     if(!Oh.intersectObject(GARAJ,true).length) return;
-    // uzun basma (0,4 sn) sonrasi surukleme baslar; kisa tiklama normal davranir
+    if(garajMode){
+      if(!groundPt(e,_gp)) return;
+      KA=null;
+      dragGaraj={dx:GARAJ.position.x-_gp.x,dz:GARAJ.position.z-_gp.z};
+      GARAJ.position.y=.15;
+      return;
+    }
+    // uzun basma (0,4 sn) sonrasi yerlestirme baslar; kisa tiklama normal davranir
     garajCandidate={x:e.clientX,y:e.clientY,timer:setTimeout(function(){
       if(!garajCandidate||!GARAJ) return;
       if(!groundPt({clientX:garajCandidate.x,clientY:garajCandidate.y},_gp)) return;
       KA=null;
+      garajEnter();
       dragGaraj={dx:GARAJ.position.x-_gp.x,dz:GARAJ.position.z-_gp.z};
       GARAJ.position.y=.15;
       garajCandidate=null;
@@ -4052,20 +4144,27 @@ var GARAJ=null;
   });
   addEventListener('pointermove',function(e){
     if(garajCandidate&&Math.hypot(e.clientX-garajCandidate.x,e.clientY-garajCandidate.y)>12){ clearTimeout(garajCandidate.timer); garajCandidate=null; }
+    if(garajMode) garajBarPos();
     if(!dragGaraj||!GARAJ) return;
     if(!groundPt(e,_gp)) return;
     var x=_gp.x+dragGaraj.dx, z=_gp.z+dragGaraj.dz;
     var s=Math.min(133,Math.max(-44,x+z)), d=Math.min(44,Math.max(-44,x-z));
     var _sn=function(v){ var O=-45.39218,T=0.4472136; return O+(Math.round((v-O)/T-0.5)+0.5)*T; }; // karo merkezine oturt
     GARAJ.position.set(_sn((s+d)/2),.15,_sn((s-d)/2));
+    garajFootUpdate();
   });
-  function endDrag(){ if(garajCandidate){ clearTimeout(garajCandidate.timer); garajCandidate=null; } if(dragGaraj&&GARAJ) GARAJ.position.y=0; dragGaraj=null; }
+  function endDrag(){
+    if(garajCandidate){ clearTimeout(garajCandidate.timer); garajCandidate=null; }
+    if(dragGaraj){ dragGaraj=null; if(GARAJ&&!garajMode) GARAJ.position.y=0; }
+  }
   addEventListener('pointerup',endDrag);
   addEventListener('pointercancel',endDrag);
   addEventListener('keydown',function(e){
     if(!GARAJ||Mt) return;
-    if(e.code==='KeyZ') GARAJ.rotation.y+=Math.PI/2;
-    else if(e.code==='KeyX') GARAJ.rotation.y-=Math.PI/2;
+    if(e.code==='Escape'&&garajMode){ garajExit(false); return; }
+    if(!garajMode) return;
+    if(e.code==='KeyZ'){ GARAJ.rotation.y+=Math.PI/2; garajFootUpdate(); }
+    else if(e.code==='KeyX'){ GARAJ.rotation.y-=Math.PI/2; garajFootUpdate(); }
     else return;
     e.preventDefault();
   });
