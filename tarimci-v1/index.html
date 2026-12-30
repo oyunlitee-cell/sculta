@@ -4475,7 +4475,7 @@ var YAPI_LIST=[{id:'tas-firin',ad:'Taş Fırın',hx:1.44,hz:1.22,h:3.42},{id:'ci
     if(!playersY.length) return;
     for(var i=0;i<playersY.length;i++){
       var pl=playersY[i];
-      var tt=(t/1000*0.25+pl.off)%pl.dur; // yapi animasyonlari orijinal hizin dortte biri (sakin)
+      var tt=(t/1000*0.15+pl.off)%pl.dur; // yapi animasyonlari orijinal hizin altida biri (sakin)
       for(var j=0;j<pl.binds.length;j++) ySample(pl.binds[j],tt);
     }
   }
