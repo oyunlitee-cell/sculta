@@ -3883,10 +3883,10 @@ function mapDepth(o,r,front){
 }
 function mapStep(run){
   let list=[[gt.root,1.3*Hn,1.8*Hn,()=>{F.speed=0}]]; Ke&&list.push([Ke,1*_e,1.3*_e,()=>{et.speed=0}]);vehEachRoot(function(o){list.push([o,o.userData.agvR,o.userData.agvF,function(){var v=AGV[o.userData.agvId];if(v)v.speed=0;}]);});
-  let old=list.map(([o,r,f])=>({p:o.position.clone(),h:o.rotation.y,d:mapDepth(o,r,f),cd:colDepth(o)}));
+  let old=list.map(([o,r,f])=>({p:o.position.clone(),h:o.rotation.y,d:mapDepth(o,r,f)}));
   run();
   for(let m of [NA,zt]) for(let t of [m.instanceMatrix,m.instanceColor]){ t.clearUpdateRanges(); t.addUpdateRange(0,Math.max(1,m.count)*t.itemSize); }
-  list.forEach(([o,r,f,stop],i)=>{ let d=mapDepth(o,r,f),cd=colDepth(o); if((d>0&&d>old[i].d+1e-5)||(cd>0&&cd>old[i].cd+1e-5)){ o.position.x=old[i].p.x; o.position.z=old[i].p.z; o.rotation.y=old[i].h; stop(); } });
+  list.forEach(([o,r,f,stop],i)=>{ let d=mapDepth(o,r,f); if(d>0&&d>old[i].d+1e-5){ o.position.x=old[i].p.x; o.position.z=old[i].p.z; o.rotation.y=old[i].h; stop(); } else if(Math.abs(o.position.x-old[i].p.x)>1e-6||Math.abs(o.position.z-old[i].p.z)>1e-6||Math.abs(o.rotation.y-old[i].h)>1e-6) colResolve(o); });
 }
 
 /* ===== KÜLTİVATÖR: 3 nokta askılı, yaylı S ayaklar, derinlik tekerleri, döner merdane, katlanır kanatlar ===== */
@@ -4637,13 +4637,19 @@ function colLocalB(root){
   root.updateMatrixWorld(true);
   var inv=new Ie().copy(root.matrixWorld).invert();
   var bb=new qt(); bb.makeEmpty();
-  root.traverse(function(o){
-    if(!o.isMesh||!o.geometry) return;
-    if(o.geometry.boundingBox===null) o.geometry.computeBoundingBox();
-    var gb=o.geometry.boundingBox.clone();
-    gb.applyMatrix4(new Ie().multiplyMatrices(inv,o.matrixWorld));
-    bb.union(gb);
-  });
+  var skip=[];
+  if(root.userData.agvId&&AGV[root.userData.agvId]&&AGV[root.userData.agvId].pipeNodes){ var pv=AGV[root.userData.agvId]; for(var pi2=0;pi2<pv.pipeNodes.length;pi2++) skip.push(pv.pipeNodes[pi2].obj); }
+  if(typeof gt!=="undefined"&&root===gt.root&&gt.pipe) skip.push(gt.pipe);
+  (function walk(o){
+    if(skip.indexOf(o)>=0) return;
+    if(o.isMesh&&o.geometry){
+      if(o.geometry.boundingBox===null) o.geometry.computeBoundingBox();
+      var gb=o.geometry.boundingBox.clone();
+      gb.applyMatrix4(new Ie().multiplyMatrices(inv,o.matrixWorld));
+      bb.union(gb);
+    }
+    for(var ci=0;ci<o.children.length;ci++) walk(o.children[ci]);
+  })(root);
   var sz=new b(), cen=new b(); bb.getSize(sz); bb.getCenter(cen);
   var ws=new b(); root.getWorldScale(ws);
   var res={cx:cen.x*ws.x,cz:cen.z*ws.z,hx:sz.x/2*ws.x,hz:sz.z/2*ws.z};
@@ -4701,21 +4707,49 @@ function colMaxDepth(AA,BB){
   for(var i=0;i<AA.length;i++) for(var j=0;j<BB.length;j++) d=Math.max(d,colObbDepth(AA[i],BB[j]));
   return d;
 }
-function colDepth(root){
-  var A=colSelfObbs(root), d=0, i, g2, wb;
-  for(i=0;i<(window.__YAPI_PLACED||[]).length;i++){ g2=window.__YAPI_PLACED[i]; if(g2!==root){ wb=colWallB(g2)||{cx:0,cz:0,hx:g2.userData.hx,hz:g2.userData.hz}; d=Math.max(d,colMaxDepth(A,[colObbOf(g2,wb)])); } }
-  if(typeof GARAJ!=="undefined"&&GARAJ&&GARAJ!==root){ wb=colWallB(GARAJ)||{cx:0,cz:0,hx:4.26,hz:3.26}; d=Math.max(d,colMaxDepth(A,[colObbOf(GARAJ,wb)])); }
-  for(i=0;i<COL_TREES.length;i++){ var t=COL_TREES[i]; d=Math.max(d,colMaxDepth(A,[[t[0],t[1],1,0,0,1,t[2],t[2]]])); }
-  if(gt.root!==root) d=Math.max(d,colMaxDepth(A,colSelfObbs(gt.root)));
-  if(Ke&&Ke!==root) d=Math.max(d,colMaxDepth(A,colSelfObbs(Ke)));
-  vehEachRoot(function(o){ if(o!==root) d=Math.max(d,colMaxDepth(A,colSelfObbs(o))); });
+function colEachObb(root,cb){
+  var i,g2,wb;
+  for(i=0;i<(window.__YAPI_PLACED||[]).length;i++){ g2=window.__YAPI_PLACED[i]; if(g2!==root){ wb=colWallB(g2)||{cx:0,cz:0,hx:g2.userData.hx,hz:g2.userData.hz}; cb([colObbOf(g2,wb)]); } }
+  if(typeof GARAJ!=="undefined"&&GARAJ&&GARAJ!==root){ wb=colWallB(GARAJ)||{cx:0,cz:0,hx:4.26,hz:3.26}; cb([colObbOf(GARAJ,wb)]); }
+  for(i=0;i<COL_TREES.length;i++){ var t=COL_TREES[i]; cb([[t[0],t[1],1,0,0,1,t[2],t[2]]]); }
+  if(gt.root!==root) cb(colSelfObbs(gt.root));
+  if(Ke&&Ke!==root) cb(colSelfObbs(Ke));
+  vehEachRoot(function(o){ if(o!==root) cb(colSelfObbs(o)); });
   var impl=[];
   if(typeof kt!=="undefined"&&kt) impl.push(kt);
   if(typeof ns!=="undefined"&&ns) impl.push(ns);
   if(typeof WA!=="undefined"&&WA) impl.push(WA);
   if(typeof CU!=="undefined"&&CU&&CU.root) impl.push(CU.root);
-  if(!(Ke&&root===Ke&&F.rearOn)){ for(i=0;i<impl.length;i++){ if(impl[i]!==root) d=Math.max(d,colMaxDepth(A,colOneObb(impl[i]))); } }
+  if(!(Ke&&root===Ke&&F.rearOn)){ for(i=0;i<impl.length;i++){ if(impl[i]!==root) cb(colOneObb(impl[i])); } }
+}
+function colDepth(root){
+  var A=colSelfObbs(root), d=0;
+  colEachObb(root,function(BB){ d=Math.max(d,colMaxDepth(A,BB)); });
   return d;
+}
+function colPushVec(A,B){
+  var dx=A[0]-B[0], dz=A[1]-B[1], best=1e9, bx=0, bz=0;
+  var axes=[[A[2],A[3]],[A[4],A[5]],[B[2],B[3]],[B[4],B[5]]];
+  for(var i=0;i<4;i++){
+    var ax=axes[i][0], az=axes[i][1];
+    var ra=Math.abs(ax*A[2]+az*A[3])*A[6]+Math.abs(ax*A[4]+az*A[5])*A[7];
+    var rb=Math.abs(ax*B[2]+az*B[3])*B[6]+Math.abs(ax*B[4]+az*B[5])*B[7];
+    var dist=ax*dx+az*dz;
+    var ov=ra+rb-Math.abs(dist);
+    if(ov<=0) return null;
+    if(ov<best){ best=ov; var sg=dist>=0?1:-1; bx=ax*sg; bz=az*sg; }
+  }
+  return {d:best,x:bx,z:bz};
+}
+function colResolve(root){
+  for(var pass=0;pass<2;pass++){
+    var A=colSelfObbs(root), best=null;
+    colEachObb(root,function(BB){
+      for(var i=0;i<A.length;i++) for(var j=0;j<BB.length;j++){ var pp=colPushVec(A[i],BB[j]); if(pp&&(!best||pp.d>best.d)) best=pp; }
+    });
+    if(!best) break;
+    root.position.x+=best.x*best.d; root.position.z+=best.z*best.d;
+  }
 }
 function vehTankVal(){ var v=AGV[Gt]; return (v&&v.tank!==undefined)?v.tank:F.tank; }
 function vehGrainSync(){
@@ -4865,11 +4899,11 @@ globalThis.__vehTest={
   },
   select:function(id){ Gt=id; Mt=true; Po(); },
   place:function(id,x,z,ry){ var v=AGV[id]; if(!v||!v.root) return "yok"; v.root.position.set(x,0,z); v.root.rotation.y=ry||0; v.speed=0; v.steer=0; return id+"@"+x+","+z; },
-  drive:function(id,secs,steerIn){
+  drive:function(id,secs,steerIn,thr){
     var v=AGV[id]; if(!v||!v.root) return "yok";
     Gt=id; Mt=true; v.st.thresher=true; v.st.header=true; v.headerT=1; v.st.pipe=false; v.pipeT=0; v.st.unload=false;
     var t=0,step=0.016;
-    for(t=0;t<(secs||1);t+=step){ var tt=t; mapStep(function(){ vehStep(step,tt,1,steerIn||0); }); }
+    for(t=0;t<(secs||1);t+=step){ var tt=t; mapStep(function(){ vehStep(step,tt,thr===undefined?1:thr,steerIn||0); }); }
     return id+" dist="+v.dist.toFixed(2)+" pos="+v.root.position.x.toFixed(2)+","+v.root.position.z.toFixed(2);
   },
   toggle:function(k){ ed(k); },
