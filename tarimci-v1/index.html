@@ -4627,13 +4627,17 @@ function vehLightsOff(){
 function vehGrainSync(){
   var f=$t.clamp(F.tank/pn,0,1);
   for(var id in AGV){
-    var v=AGV[id]; if(!v||!v.grain) continue;
-    var g=v.grain;
-    g.obj.visible=f>0.004;
-    if(g.obj.visible){
-      var sy=g.baseSY*Math.max(f,.03);
-      g.obj.scale.y=sy;
-      g.obj.position.y=g.baseWorldY-g.minY*sy;
+    var v=AGV[id]; if(!v) continue;
+    if(v.oldGrain) v.oldGrain.visible=false;
+    var fl=v.fill; if(!fl) continue;
+    fl.grp.visible=f>0.003;
+    if(!fl.grp.visible) continue;
+    if(fl.band){
+      fl.layer.scale.set(fl.L, fl.H*(0.12+0.88*f), fl.W);
+    } else {
+      var gw=0.35+0.65*Math.sqrt(f);
+      fl.mound.scale.set(fl.L*gw, fl.H*Math.pow(f,0.35), fl.W*gw);
+      fl.layer.scale.set(fl.L*gw, 0.07, fl.W*gw);
     }
   }
 }
@@ -4704,10 +4708,35 @@ function vehBuild(id,slug,gltf){
   vehSvc(v);
   if(m.grain){
     var gm=vehByName(root,m.grain);
-    if(gm){
-      gm.geometry.computeBoundingBox();
-      v.grain={obj:gm,minY:gm.geometry.boundingBox.min.y,baseSY:gm.scale.y,baseWorldY:gm.position.y+gm.geometry.boundingBox.min.y*gm.scale.y};
+    if(gm){ gm.visible=false; v.oldGrain=gm; }
+  }
+  var FILLDEF={
+    'agro-tahil':{c:[0.13,3.62,0.05],s:[2.05,1.70,0.52],col:0xd7a43d},
+    'agro-misir':{c:[0.20,3.62,0],s:[2.05,1.70,0.52],col:0xe0a52c},
+    'agro-pamuk':{c:[0.09,3.04,0.13],s:[2.36,2.58,0.34],col:0xf2f0e9,band:true}
+  };
+  var fd=FILLDEF[id];
+  if(fd){
+    var fmat=new wA({color:fd.col,roughness:1,metalness:0});
+    var fgrp=new ct(); fgrp.name='DepoDolgu';
+    fgrp.position.set(fd.c[0],fd.c[1],fd.c[2]);
+    var flayer=new ut(new Ot(1,1,1),fmat);
+    flayer.name=fd.band?'PamukBand':'DepoKatman';
+    flayer.receiveShadow=true;
+    var fmound=null;
+    if(fd.band){
+      flayer.geometry.translate(0,0.5,0);
+    } else {
+      flayer.position.y=0.045;
+      var mgeo=new Ut(0.06,0.5,1,20); mgeo.translate(0,0.5,0);
+      fmound=new ut(mgeo,fmat);
+      fmound.name='DepoYigin';
+      fmound.position.y=0.02;
+      fgrp.add(fmound);
     }
+    fgrp.add(flayer);
+    model.add(fgrp);
+    v.fill={grp:fgrp,mound:fmound,layer:flayer,band:!!fd.band,L:fd.s[0],W:fd.s[1],H:fd.s[2]};
   }
   v.rearNode=m.rear?vehByName(root,m.rear):null;
   v.spoutNode=m.spout?vehByName(root,m.spout):null;
@@ -4752,7 +4781,7 @@ globalThis.__vehTest={
   toggle:function(k){ ed(k); },
   st:function(){ var v=AGV[Gt]; return v?{lights:v.st.lights,header:v.st.header,thresher:v.st.thresher,pipe:v.st.pipe,unload:v.st.unload,lightI:v.lights.map(function(l){return l.intensity;}),tank:Math.round(F.tank),straw:Math.round(v.straw||0)}:null; },
   lightI:function(id){ var v=AGV[id]; return v?v.lights.map(function(l){return l.intensity;}):null; },
-  grain:function(){ var v=AGV[Gt]; if(!v||!v.grain) return "yok"; return v.grain.obj.name+" vis="+v.grain.obj.visible+" sy="+v.grain.obj.scale.y.toFixed(3); },
+  grain:function(){ var v=AGV[Gt]; if(!v) return "yok"; var fl=v.fill; if(!fl) return "dolgu-yok"; return "dolgu vis="+fl.grp.visible+" moundY="+(fl.mound?fl.mound.scale.y.toFixed(2):"-")+" layer="+(fl.layer?fl.layer.scale.x.toFixed(2)+"x"+fl.layer.scale.y.toFixed(2):"-")+" eski="+(v.oldGrain?v.oldGrain.visible:"-"); },
   unload:function(secs){ var v=AGV[Gt]; if(!v) return "yok"; v.st.pipe=true; v.pipeT=1; v.st.unload=true; var t0=F.tank; for(var t=0;t<(secs||0.5);t+=0.016) vehStep(0.016,t,0,0); return "tank "+Math.round(t0)+"->"+Math.round(F.tank); },
   probe:function(){
     var v=AGV[Gt]; if(!v||!v.wheels.length) return "yok";
