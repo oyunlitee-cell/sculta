@@ -4050,7 +4050,7 @@ var GARAJ=null;
   var foot=new ln(new Ot(1,1,1),footMat,600); foot.frustumCulled=false; foot.renderOrder=6; foot.count=0; iA.add(foot);
   function garajCells(){
     var p=GARAJ.position, q=((Math.round(GARAJ.rotation.y/(Math.PI/2))%4)+4)%4, rot=(q%2===1);
-    var hx=(rot?3.26:4.26)+0.25, hz=(rot?4.26:3.26)+0.25, cells=[]; // %20 buyuk bina + izin cevresinde gorunur pay birak
+    var gb4=colWallB(GARAJ), ghx=gb4?gb4.hx:4.26, ghz=gb4?gb4.hz:3.26; var hx=(rot?ghz:ghx)+0.25, hz=(rot?ghx:ghz)+0.25, cells=[]; // %20 buyuk bina + izin cevresinde gorunur pay birak
     var i0=Math.floor((p.x-hx-GARAJ_O)/GARAJ_T), i1=Math.ceil((p.x+hx-GARAJ_O)/GARAJ_T);
     var j0=Math.floor((p.z-hz-GARAJ_O)/GARAJ_T), j1=Math.ceil((p.z+hz-GARAJ_O)/GARAJ_T);
     for(var j=j0;j<=j1;j++) for(var i=i0;i<=i1;i++){
@@ -4226,9 +4226,9 @@ var YAPI_IMG={'tas-firin':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAAC
     vehEachRoot(function(o){ var v=AGV[o.userData.agvId]; if(!v) return; var hl=v.meta.len*AGV_SCALE/2, hw=v.meta.wid*AGV_SCALE/2, fx=Math.sin(o.rotation.y), fz=Math.cos(o.rotation.y); addObs({x:o.position.x+fx*hl*.55,z:o.position.z+fz*hl*.55},hw+.3); addObs({x:o.position.x-fx*hl*.55,z:o.position.z-fz*hl*.55},hw+.3); addObs(o.position,hw+.3); });
     for(var ti=0;ti<COL_TREES.length;ti++) addObs({x:COL_TREES[ti][0],z:COL_TREES[ti][1]},COL_TREES[ti][2]+.3);
     var grect=null;
-    if(GARAJ) grect=rectOf(GARAJ,4.26,3.26);
+    if(GARAJ){ var gw3=colWallB(GARAJ); grect=gw3?rectOf(GARAJ,gw3.hx,gw3.hz):rectOf(GARAJ,4.26,3.26); }
     var rects=[];
-    for(var n=0;n<placed.length;n++){ var g2=placed[n]; if(g2!==self) rects.push(rectOf(g2,g2.userData.hx,g2.userData.hz)); }
+    for(var n=0;n<placed.length;n++){ var g2=placed[n]; if(g2!==self){ var wb2=colWallB(g2); rects.push(wb2?rectOf(g2,wb2.hx,wb2.hz):rectOf(g2,g2.userData.hx,g2.userData.hz)); } }
     for(var k=0;k<cells.length;k++){
       var cx=cells[k][0], cz=cells[k][1];
       if(mapOff(cx,cz)) return false;
@@ -4667,20 +4667,54 @@ function colObbDepth(A,B){
   }
   return min;
 }
+function colWallB(g){
+  if(g.userData._wallB) return g.userData._wallB;
+  g.updateMatrixWorld(true);
+  var inv=new Ie().copy(g.matrixWorld).invert();
+  var bb=new qt(); bb.makeEmpty(); var any=false;
+  g.traverse(function(o){
+    if(!o.isMesh||!o.geometry) return;
+    if(o.geometry.boundingBox===null) o.geometry.computeBoundingBox();
+    var gb=o.geometry.boundingBox.clone();
+    gb.applyMatrix4(new Ie().multiplyMatrices(inv,o.matrixWorld));
+    if(gb.min.y<0.5){ bb.union(gb); any=true; }
+  });
+  if(!any) return null;
+  var sz=new b(), cen=new b(); bb.getSize(sz); bb.getCenter(cen);
+  var ws=new b(); g.getWorldScale(ws);
+  var r={cx:cen.x*ws.x,cz:cen.z*ws.z,hx:sz.x/2*ws.x,hz:sz.z/2*ws.z};
+  g.userData._wallB=r; return r;
+}
+function colSelfObbs(root){
+  var B=colLocalB(root), fl=B.hz*1.1, out=[];
+  out.push(colObbOf(root,{cx:B.cx,cz:(B.cz+B.hz)-fl/2,hx:B.hx*0.94,hz:fl/2}));
+  var rl=2*B.hz-fl;
+  if(rl>0.05) out.push(colObbOf(root,{cx:B.cx,cz:(B.cz-B.hz)+rl/2,hx:B.hx*0.74,hz:rl/2}));
+  return out;
+}
+function colOneObb(root){
+  var B=colLocalB(root);
+  return [colObbOf(root,{cx:B.cx,cz:B.cz,hx:B.hx*0.92,hz:B.hz*0.96})];
+}
+function colMaxDepth(AA,BB){
+  var d=0;
+  for(var i=0;i<AA.length;i++) for(var j=0;j<BB.length;j++) d=Math.max(d,colObbDepth(AA[i],BB[j]));
+  return d;
+}
 function colDepth(root){
-  var A=colObbOf(root,colLocalB(root)), d=0, i, g2;
-  for(i=0;i<(window.__YAPI_PLACED||[]).length;i++){ g2=window.__YAPI_PLACED[i]; if(g2!==root) d=Math.max(d,colObbDepth(A,colObbOf(g2,{cx:0,cz:0,hx:g2.userData.hx,hz:g2.userData.hz}))); }
-  if(typeof GARAJ!=="undefined"&&GARAJ&&GARAJ!==root) d=Math.max(d,colObbDepth(A,colObbOf(GARAJ,{cx:0,cz:0,hx:4.26,hz:3.26})));
-  for(i=0;i<COL_TREES.length;i++){ var t=COL_TREES[i]; d=Math.max(d,colObbDepth(A,[t[0],t[1],1,0,0,1,t[2],t[2]])); }
-  if(gt.root!==root) d=Math.max(d,colObbDepth(A,colObbOf(gt.root,colLocalB(gt.root))));
-  if(Ke&&Ke!==root) d=Math.max(d,colObbDepth(A,colObbOf(Ke,colLocalB(Ke))));
-  vehEachRoot(function(o){ if(o!==root) d=Math.max(d,colObbDepth(A,colObbOf(o,colLocalB(o)))); });
+  var A=colSelfObbs(root), d=0, i, g2, wb;
+  for(i=0;i<(window.__YAPI_PLACED||[]).length;i++){ g2=window.__YAPI_PLACED[i]; if(g2!==root){ wb=colWallB(g2)||{cx:0,cz:0,hx:g2.userData.hx,hz:g2.userData.hz}; d=Math.max(d,colMaxDepth(A,[colObbOf(g2,wb)])); } }
+  if(typeof GARAJ!=="undefined"&&GARAJ&&GARAJ!==root){ wb=colWallB(GARAJ)||{cx:0,cz:0,hx:4.26,hz:3.26}; d=Math.max(d,colMaxDepth(A,[colObbOf(GARAJ,wb)])); }
+  for(i=0;i<COL_TREES.length;i++){ var t=COL_TREES[i]; d=Math.max(d,colMaxDepth(A,[[t[0],t[1],1,0,0,1,t[2],t[2]]])); }
+  if(gt.root!==root) d=Math.max(d,colMaxDepth(A,colSelfObbs(gt.root)));
+  if(Ke&&Ke!==root) d=Math.max(d,colMaxDepth(A,colSelfObbs(Ke)));
+  vehEachRoot(function(o){ if(o!==root) d=Math.max(d,colMaxDepth(A,colSelfObbs(o))); });
   var impl=[];
   if(typeof kt!=="undefined"&&kt) impl.push(kt);
   if(typeof ns!=="undefined"&&ns) impl.push(ns);
   if(typeof WA!=="undefined"&&WA) impl.push(WA);
   if(typeof CU!=="undefined"&&CU&&CU.root) impl.push(CU.root);
-  if(!(Ke&&root===Ke&&F.rearOn)){ for(i=0;i<impl.length;i++){ if(impl[i]!==root) d=Math.max(d,colObbDepth(A,colObbOf(impl[i],colLocalB(impl[i])))); } }
+  if(!(Ke&&root===Ke&&F.rearOn)){ for(i=0;i<impl.length;i++){ if(impl[i]!==root) d=Math.max(d,colMaxDepth(A,colOneObb(impl[i]))); } }
   return d;
 }
 function vehTankVal(){ var v=AGV[Gt]; return (v&&v.tank!==undefined)?v.tank:F.tank; }
