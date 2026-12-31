@@ -26,3 +26,5 @@ Araç GLB'lerini buraya at. Eklenirken her biri ölçülüp tüm fonksiyonlarıy
 - `balya.glb` — 5,26×2,88×3,03 m, toplayıcı 1,6 m (ardaki anızı toplar)
 
 Dönen parçalar kaynaktaki ölçülen hızlarla (rps) dönüyor; tekerlekler yarıçapından yuvarlanıyor, arka tekerlekler direksiyonda kırılıyor. Q tabla indir/kaldır, E iş sistemi, F boru/baca/arka kapak, G boşalt, L farlar.
+
+Oyunda ilk biçerdöverin boyu (5,94 m) esas alınarak 0,4925 ölçeğiyle görünürler (iş genişlikleri de aynı oranda: 4,43 / 2,96 / 3,70 / 2,27 / 0,79 m).
